@@ -7,6 +7,11 @@
 
 ### Added
 
+- Архитектурный храповик (v0.2: E6.2, E7.1–E7.4; изменение
+  `architecture-ratchet`): `mag arch init|check|accept`, baseline как код
+  (`architecture/baseline.yaml`: элементы, правила `forbid`/`warn` с ADR,
+  замороженные рёбра), EdgeDrift по слайду 18, Python-экстрактор импортов и
+  JSON рёбер (dependency-cruiser). MAG проверяет свои границы ADR-0001 в CI.
 - Несколько рабочих каталогов в одной витрине (E22.1): `workspace_id` в
   `mag.yaml`, миграция 5 (ключ каталога во всех таблицах), переменная
   «Рабочий каталог» в дашбордах, оповещения по последнему снимку каждого

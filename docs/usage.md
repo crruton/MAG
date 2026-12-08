@@ -47,6 +47,22 @@ python -m pip install -e ".[publish,s3]"   # без групп работает 
 Порядок еженедельного запуска: `snapshot` → `report` → `publish` →
 `export focus` → `export units`. Примеры расписания — в [стенде](deploy.md).
 
+## Архитектурный храповик
+
+`architecture/baseline.yaml` в проверяемом репозитории — элементы (glob путей),
+правила `forbid`/`warn` со ссылкой на ADR и замороженные рёбра.
+
+```
+mag arch init --repo . --roots src      # заморозить текущий граф (храповик)
+mag arch check --repo .                 # новые рёбра, нарушения, EdgeDrift; код 1 — не пройдено
+mag arch accept --repo .                # принять граф после решения (ADR); исчезнувшие рёбра удаляются
+mag arch check --repo . --edges deps.json   # другие языки: вывод dependency-cruiser или [{from, to}]
+```
+
+Python разбирается встроенно. Для JS/TS: `depcruise src --output-type json > deps.json`.
+Пример правил — `architecture/baseline.yaml` самого MAG: границы ADR-0001
+проверяются в его CI.
+
 ## Вопросы из Claude Code (MCP)
 
 `mag mcp` — сервер MCP на stdio ([ADR-0007](adr/0007-mcp-server-bez-sdk.md)).
