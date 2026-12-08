@@ -1,0 +1,277 @@
+{
+  "uid": "mag-register",
+  "title": "MAG · Реестр дрейфов",
+  "description": "Дрейфы и хаки: проценты, окупаемость, просрочки, классы H1–H9.",
+  "tags": [
+    "mag"
+  ],
+  "timezone": "browser",
+  "editable": false,
+  "schemaVersion": 39,
+  "version": 1,
+  "time": {
+    "from": "now-180d",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "DS_MAG",
+        "label": "Витрина",
+        "type": "datasource",
+        "query": "grafana-postgresql-datasource",
+        "current": {
+          "text": "MAG PostgreSQL",
+          "value": "mag-pg"
+        },
+        "hide": 0
+      },
+      {
+        "name": "snapshot",
+        "label": "Снимок",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "${DS_MAG}"
+        },
+        "query": "select snapshot_date::text from mag.dim_snapshot order by snapshot_date desc",
+        "definition": "select snapshot_date::text from mag.dim_snapshot order by snapshot_date desc",
+        "refresh": 1,
+        "sort": 0,
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Хаки дороже исправления",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select count(*) filter (where cheaper_to_fix) from mag.fact_drift_entry where snapshot_date = '${snapshot}'::date"
+        }
+      ],
+      "id": 1
+    },
+    {
+      "type": "stat",
+      "title": "Просроченные исключения",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select count(*) filter (where expired) from mag.fact_drift_entry where snapshot_date = '${snapshot}'::date"
+        }
+      ],
+      "id": 2
+    },
+    {
+      "type": "stat",
+      "title": "Открытые проценты, ₽/мес",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select sum(interest) filter (where is_open) from mag.fact_drift_entry where snapshot_date = '${snapshot}'::date"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyRUB",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "id": 3
+    },
+    {
+      "type": "stat",
+      "title": "Накоплено по открытым, ₽",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select sum(accrued) filter (where is_open) from mag.fact_drift_entry where snapshot_date = '${snapshot}'::date"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyRUB",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "id": 4
+    },
+    {
+      "type": "table",
+      "title": "Реестр по приоритету",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select entry_id as \"Запись\", project_id as \"Проект\", kind as \"Тип\", hack_class as \"Класс\", title as \"Описание\", owner as \"Владелец\", status as \"Статус\", interest as \"Interest, ₽/мес\", principal as \"Principal\", payback_months as \"Окупаемость, мес\", accrued as \"Накоплено\", cheaper_to_fix as \"Дешевле исправить\", expired as \"Просрочено\", severity as \"Тяжесть\", severity_band as \"Уровень\", adr as \"ADR\", measured_cost as \"Измерено по задачам\" from mag.fact_drift_entry where snapshot_date = '${snapshot}'::date order by cheaper_to_fix desc, expired desc, is_open desc, priority desc"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "id": 5
+    },
+    {
+      "type": "barchart",
+      "title": "Проценты по классам",
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select coalesce(hack_class, kind) as \"Класс\", sum(interest) as \"₽/мес\" from mag.fact_drift_entry where snapshot_date = '${snapshot}'::date and is_open group by 1 order by 2 desc"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyRUB",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "id": 6
+    },
+    {
+      "type": "barchart",
+      "title": "Проценты по проектам",
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select project_id as \"Проект\", sum(interest) as \"₽/мес\" from mag.fact_drift_entry where snapshot_date = '${snapshot}'::date and is_open group by 1 order by 2 desc"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyRUB",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "id": 7
+    }
+  ]
+}

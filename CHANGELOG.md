@@ -20,6 +20,14 @@
   финансов (`mag import`), доставка в S3 (SeaweedFS).
 - JSON-логи с маскированием секретов, журнал запусков, экспорт по OTLP.
 - Синтетический пример `examples/workspace` (кейс хака слайдов 8 и 12).
+- Стенд `deploy/docker-compose.yml`: PostgreSQL, Grafana, Loki,
+  VictoriaMetrics, OpenTelemetry Collector, SeaweedFS. Четыре дашборда и
+  восемь правил оповещений как код (`scripts/build_dashboards.py`), примеры
+  расписания (cron, Kubernetes CronJob).
+- CI: задание `mart` (витрина и каждый SQL дашбордов на PostgreSQL) и
+  `stand` (стенд в Docker, проверка через API Grafana, Loki, VictoriaMetrics,
+  SeaweedFS). Документация: `docs/usage.md`, `docs/deploy.md`,
+  `docs/finops-focus.md`.
 - Каркас репозитория: ветки `dev` и `prod`, CI-гейты (ruff, pytest на Linux и
   Windows, проверка документации, OpenSpec, секреты, changelog, пробелы),
   хук запрета push в `prod`.

@@ -1,0 +1,276 @@
+{
+  "uid": "mag-health",
+  "title": "MAG · Здоровье",
+  "description": "Свежесть данных, запуски, источники, логи и метрики MAG.",
+  "tags": [
+    "mag"
+  ],
+  "timezone": "browser",
+  "editable": false,
+  "schemaVersion": 39,
+  "version": 1,
+  "time": {
+    "from": "now-180d",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "DS_MAG",
+        "label": "Витрина",
+        "type": "datasource",
+        "query": "grafana-postgresql-datasource",
+        "current": {
+          "text": "MAG PostgreSQL",
+          "value": "mag-pg"
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Возраст последнего снимка, дней",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select current_date - max(snapshot_date) as days from mag.dim_snapshot"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 8
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "id": 1
+    },
+    {
+      "type": "stat",
+      "title": "Неудачных запусков за 7 дней",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select count(*) from mag.run where result <> 'ok' and finished_at > now() - interval '7 days'"
+        }
+      ],
+      "id": 2
+    },
+    {
+      "type": "stat",
+      "title": "Источников недоступно в последнем снимке",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select count(*) from mag.source_status where run_id = ( select run_id from mag.run where command = 'snapshot' order by started_at desc limit 1) and status <> 'ok'"
+        }
+      ],
+      "id": 3
+    },
+    {
+      "type": "stat",
+      "title": "Записей без цены в последнем снимке",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select count(*) from mag.dim_snapshot, jsonb_array_elements_text(warnings) w where snapshot_date = (select max(snapshot_date) from mag.dim_snapshot) and w like 'Нет цены%'"
+        }
+      ],
+      "id": 4
+    },
+    {
+      "type": "table",
+      "title": "Запуски",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 14,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select started_at as \"Начало\", command as \"Команда\", result as \"Итог\", duration_ms as \"мс\", records as \"Записей\", error as \"Ошибка\" from mag.run order by started_at desc limit 100"
+        }
+      ],
+      "id": 5
+    },
+    {
+      "type": "table",
+      "title": "Источники по запускам",
+      "gridPos": {
+        "x": 14,
+        "y": 4,
+        "w": 10,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select r.started_at as \"Запуск\", s.source as \"Источник\", s.status as \"Статус\", s.records as \"Записей\", s.reason as \"Причина\" from mag.source_status s join mag.run r using (run_id) order by r.started_at desc limit 100"
+        }
+      ],
+      "id": 6
+    },
+    {
+      "type": "timeseries",
+      "title": "Длительность запусков (VictoriaMetrics)",
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mag-vm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mag-vm"
+          },
+          "expr": "max by (command) (mag_run_duration_ms_sum / mag_run_duration_ms_count)",
+          "legendFormat": "{{command}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "id": 7
+    },
+    {
+      "type": "logs",
+      "title": "Логи MAG (Loki)",
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "mag-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "mag-loki"
+          },
+          "expr": "{service_name=\"mag\"}"
+        }
+      ],
+      "id": 8
+    }
+  ]
+}
