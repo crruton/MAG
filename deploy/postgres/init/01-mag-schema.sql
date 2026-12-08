@@ -47,3 +47,22 @@ create schema if not exists mag;
       run_id text, source text, type text, status text, records int, reason text,
       primary key (run_id, source));
 insert into mag.schema_version (version) values (1) on conflict do nothing;
+
+-- миграция 2
+alter table mag.fact_project_margin
+      add column if not exists etc_method text,
+      add column if not exists etc_manual numeric,
+      add column if not exists etc_run_rate numeric,
+      add column if not exists etc_tasks numeric,
+      add column if not exists margin_x1_2 numeric,
+      add column if not exists margin_x1_5 numeric,
+      add column if not exists target_margin numeric,
+      add column if not exists below_target boolean,
+      add column if not exists waste numeric,
+      add column if not exists waste_label text,
+      add column if not exists failed_runs int,
+      add column if not exists failed_share numeric;
+    alter table mag.fact_task_cost
+      add column if not exists failed_runs int,
+      add column if not exists waste numeric;
+insert into mag.schema_version (version) values (2) on conflict do nothing;

@@ -66,6 +66,7 @@ projects:
     started_at: 2026-10-01
     ends_at: 2027-03-31
     cost_center: CC-DELIVERY-1
+    target_margin: 0.25
   - id: beta
     name: Бета (T&M)
     contract: tm
@@ -73,6 +74,7 @@ projects:
     client_rate_per_hour: 3500
     pass_through_agent_costs: false
     cost_center: CC-DELIVERY-2
+    target_margin: 0.30
 """
 
 PRICES_YAML = """\
@@ -189,6 +191,9 @@ def generate() -> dict[str, list[dict]]:
                             "cache_read_tokens": rnd.randint(500_000, 1_500_000),
                             "cache_write_tokens": rnd.randint(50_000, 150_000),
                             "is_rerun": r > 0,
+                            # Перезапуск значит, что предыдущий запуск не дал результата.
+                            # Без новых вызовов rnd: остальные данные примера не меняются.
+                            "status": "failed" if r < runs - 1 else "completed",
                             "agent": "coder",
                         }
                     )

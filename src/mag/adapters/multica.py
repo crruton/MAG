@@ -142,6 +142,7 @@ def task_runs(task_id: str, usage: dict, runs: list[dict], cfg: dict) -> list[di
                 "input_tokens": 0,
                 "output_tokens": 0,
                 "is_rerun": index > 0 or _int(_first(run, "attempt", default=1)) > 1,
+                "status": _first(run, "status"),
                 "is_aggregate": False,
                 "agent": _first(run, "agent_id"),
             }

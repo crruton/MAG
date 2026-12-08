@@ -54,6 +54,7 @@ def test_alert_rules_cover_spec():
         "mag-run-failed",
         "mag-source-down",
         "mag-missing-price",
+        "mag-margin-below-target",
     } <= uids
 
 

@@ -6,6 +6,41 @@ groups:
   folder: MAG
   interval: 1m
   rules:
+  - uid: mag-margin-below-target
+    title: Маржа проекта ниже целевой
+    condition: C
+    for: 0m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: Прогноз маржи проекта {{ $labels.project_id }} ниже целевой
+    labels:
+      severity: critical
+      kind: business
+      service: mag
+    data:
+    - refId: A
+      datasourceUid: mag-pg
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        refId: A
+        format: table
+        rawQuery: true
+        editorMode: code
+        rawSql: select project_id, (target_margin - margin_pct)::float as value from mag.fact_project_margin where snapshot_date = (select max(snapshot_date) from mag.dim_snapshot) and below_target
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
   - uid: mag-drift-two-weeks
     title: Дрейф себестоимости две недели подряд
     condition: C
