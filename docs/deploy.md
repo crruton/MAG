@@ -14,7 +14,7 @@ mag ──OTLP──► OpenTelemetry Collector ──► Loki (логи)
 ## Локально одной командой (Windows)
 
 ```
-$env:MAG_MULTICA_DIR = "C:\path	o\multica"     # клон multica-ai/multica с .env
+$env:MAG_MULTICA_DIR = "C:\work\multica"     # клон multica-ai/multica с .env
 powershell -File deploy/local.ps1 up       # Docker Desktop, Multica, стенд MAG
 powershell -File deploy/local.ps1 status
 powershell -File deploy/local.ps1 down     # остановить; данные остаются в томах
