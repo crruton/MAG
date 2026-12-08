@@ -21,7 +21,10 @@ services:
       POSTGRES_USER: mag
       POSTGRES_PASSWORD: ${MAG_PG_PASSWORD:?задайте MAG_PG_PASSWORD в deploy/.env}
     ports: ["127.0.0.1:5432:5432"]
-    volumes: ["pg:/var/lib/postgresql/data"]
+    volumes:
+      - pg:/var/lib/postgresql/data
+      # Схема витрины создаётся при первом запуске: оповещения не падают до первой публикации.
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U mag -d mag"]
       interval: 5s
