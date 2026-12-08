@@ -174,9 +174,21 @@ jobs:
         if: always()
         run: docker compose -f deploy/docker-compose.yml down -v
 
+  # Самопроверка GitHub Action храповика (action.yml) на самом MAG (E8.1–E8.2).
+  arch-action:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        with:
+          github-token: ${{ github.event_name == 'pull_request' && secrets.GITHUB_TOKEN || '' }}
+
   gate:
     if: always()
-    needs: [lint, test, docs, hygiene, secrets, mart, stand]
+    needs: [lint, test, docs, hygiene, secrets, mart, stand, arch-action]
     runs-on: ubuntu-latest
     steps:
       - name: Все проверки зелёные

@@ -8,6 +8,7 @@ import ast
 import fnmatch
 import json
 from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -29,6 +30,8 @@ class Baseline:
     new_edges: str = "forbid"
     language: str = "python"
     roots: list[str] = field(default_factory=lambda: ["src"])
+    # Решение до реализации (слайд 24): ребро, ADR, срок, цена.
+    planned: list[dict] = field(default_factory=list)
 
     def element_of(self, path: str) -> str | None:
         for element in self.elements:
@@ -46,6 +49,19 @@ class Baseline:
             "new_edges": self.new_edges,
             "elements": self.elements,
             "rules": self.rules,
+            "planned": [
+                {
+                    "edge": f"{p['edge'][0]} -> {p['edge'][1]}",
+                    "adr": p["adr"],
+                    "until": p["until"].isoformat(),
+                    **(
+                        {"price_rub_month": p["price_rub_month"]}
+                        if p.get("price_rub_month")
+                        else {}
+                    ),
+                }
+                for p in self.planned
+            ],
             "edges": [f"{a} -> {b}" for a, b in sorted(self.edges)],
         }
         header = self.header or (
@@ -79,6 +95,26 @@ def load(repo: Path) -> Baseline:
             problems.append(f"правило {r.get('from')} -> {r.get('to')}: неизвестный элемент")
         if r.get("mode") not in ("forbid", "warn"):
             problems.append(f"правило {r.get('from')} -> {r.get('to')}: mode — forbid или warn")
+    planned = []
+    for item in raw.get("planned") or []:
+        try:
+            edge = _parse_edge(item.get("edge", ""))
+        except ArchError as exc:
+            problems.append(str(exc))
+            continue
+        if not item.get("adr"):
+            problems.append(f"planned {item.get('edge')}: нужен adr — решение до реализации")
+        if not item.get("until"):
+            problems.append(f"planned {item.get('edge')}: нужен until — срок решения")
+            continue
+        planned.append(
+            {
+                "edge": edge,
+                "adr": item.get("adr"),
+                "until": date.fromisoformat(str(item["until"])),
+                "price_rub_month": item.get("price_rub_month"),
+            }
+        )
     if raw.get("new_edges", "forbid") not in ("forbid", "warn"):
         problems.append("new_edges — forbid или warn")
     if problems:
@@ -97,6 +133,7 @@ def load(repo: Path) -> Baseline:
         new_edges=raw.get("new_edges", "forbid"),
         language=raw.get("language", "python"),
         roots=raw.get("roots") or ["src"],
+        planned=planned,
     )
 
 
@@ -218,6 +255,7 @@ class Result:
     warnings: list[dict]
     edge_drift: Decimal | None
     failed: bool
+    planned_ok: list[tuple[str, str]] = field(default_factory=list)
 
 
 def lift(baseline: Baseline, file_edges: list[tuple[str, str]]):
@@ -234,10 +272,17 @@ def lift(baseline: Baseline, file_edges: list[tuple[str, str]]):
     return observed, sorted(unmapped)
 
 
-def check(baseline: Baseline, file_edges: list[tuple[str, str]]) -> Result:
+def check(
+    baseline: Baseline, file_edges: list[tuple[str, str]], today: date | None = None
+) -> Result:
+    today = today or datetime.now(UTC).date()
     observed, unmapped = lift(baseline, file_edges)
     seen = set(observed)
-    new = sorted(seen - baseline.edges)
+    planned = {p["edge"]: p for p in baseline.planned}
+    planned_ok = sorted(
+        e for e in seen - baseline.edges if e in planned and planned[e]["until"] >= today
+    )
+    new = sorted(seen - baseline.edges - set(planned_ok))
     missing = sorted(baseline.edges - seen)
     violations, warnings = [], []
     for edge in sorted(seen):
@@ -248,7 +293,11 @@ def check(baseline: Baseline, file_edges: list[tuple[str, str]]) -> Result:
             (violations if rule["mode"] == "forbid" else warnings).append(item)
     forbidden = {v["edge"] for v in violations}
     for edge in new:
-        if edge not in forbidden:
+        if edge in planned and edge not in forbidden:
+            # Срок решения вышел, а ребро не принято: planned становится дрейфом (слайд 24).
+            item = {"edge": edge, "rule": None, "planned": planned[edge], "files": observed[edge]}
+            violations.append(item)
+        elif edge not in forbidden:
             item = {"edge": edge, "rule": None, "files": observed[edge]}
             (violations if baseline.new_edges == "forbid" else warnings).append(item)
     drift = (
@@ -256,7 +305,9 @@ def check(baseline: Baseline, file_edges: list[tuple[str, str]]) -> Result:
         if baseline.edges
         else None
     )
-    return Result(observed, unmapped, new, missing, violations, warnings, drift, bool(violations))
+    return Result(
+        observed, unmapped, new, missing, violations, warnings, drift, bool(violations), planned_ok
+    )
 
 
 def default_elements(repo: Path, roots: list[str]) -> list[dict]:
@@ -308,6 +359,8 @@ def accept(repo: Path, edges_file: Path | None = None) -> tuple[Baseline, list, 
     added = sorted(accepted - baseline.edges)
     removed = sorted(baseline.edges - accepted)
     baseline.edges = accepted
+    # Принятое planned-ребро становится обычным: решение реализовано.
+    baseline.planned = [p for p in baseline.planned if p["edge"] not in accepted]
     (repo / BASELINE).write_text(baseline.to_yaml(), encoding="utf-8")
     return baseline, added, removed
 
@@ -317,6 +370,10 @@ def to_markdown(result: Result, baseline: Baseline) -> str:
         shown = ", ".join(f"`{a}` → `{b}`" for a, b in item["files"][:3])
         more = len(item["files"]) - 3
         return shown + (f" и ещё {more}" if more > 0 else "")
+
+    def price(source: dict) -> str:
+        value = source.get("price_rub_month")
+        return f"; цена хака ≈ {int(value):,} ₽/мес".replace(",", " ") if value else ""
 
     lines = ["# Архитектурный контроль", ""]
     drift = "нет данных" if result.edge_drift is None else f"{result.edge_drift:.2f}"
@@ -333,10 +390,23 @@ def to_markdown(result: Result, baseline: Baseline) -> str:
         for item in items:
             a, b = item["edge"]
             rule = item["rule"]
-            if rule:
+            plan = item.get("planned")
+            if plan:
+                lines.append(
+                    f"- **{a} → {b}**: просроченное planned-ребро ({plan['adr']}, срок "
+                    f"{plan['until'].isoformat()}){price(plan)}. {files(item)}."
+                )
+                lines.append(
+                    "  Что сделать: решение реализовано — «mag arch accept»; нет — уберите "
+                    "зависимость или продлите срок в ADR."
+                )
+            elif rule:
                 why = f" — {rule['why']}" if rule.get("why") else ""
                 adr = f" ({rule['adr']})" if rule.get("adr") else ""
-                lines.append(f"- **{a} → {b}**: правило {rule['mode']}{adr}{why}. {files(item)}.")
+                lines.append(
+                    f"- **{a} → {b}**: правило {rule['mode']}{adr}{why}{price(rule)}. "
+                    f"{files(item)}."
+                )
                 lines.append(
                     "  Что сделать: убрать зависимость или принять новое решение (ADR, "
                     "заменяющий прежний) и изменить правило."
@@ -350,6 +420,12 @@ def to_markdown(result: Result, baseline: Baseline) -> str:
                     "«mag arch accept»."
                 )
         lines.append("")
+    if result.planned_ok:
+        lines += ["## Planned-рёбра (решение принято, срок не вышел)", ""]
+        for a, b in result.planned_ok:
+            plan = next(p for p in baseline.planned if p["edge"] == (a, b))
+            lines.append(f"- {a} → {b}: {plan['adr']}, до {plan['until'].isoformat()}")
+        lines.append("")
     if result.missing:
         lines += ["## Исчезнувшие рёбра", ""]
         lines += [f"- {a} → {b}: «mag arch accept» затянет храповик" for a, b in result.missing]
@@ -361,7 +437,15 @@ def to_markdown(result: Result, baseline: Baseline) -> str:
 
 def to_json(result: Result) -> str:
     def item(i):
-        return {"edge": list(i["edge"]), "rule": i["rule"], "files": [list(f) for f in i["files"]]}
+        plan = i.get("planned")
+        return {
+            "edge": list(i["edge"]),
+            "rule": i["rule"],
+            "planned": {**plan, "edge": list(plan["edge"]), "until": plan["until"].isoformat()}
+            if plan
+            else None,
+            "files": [list(f) for f in i["files"]],
+        }
 
     return json.dumps(
         {

@@ -1,0 +1,77 @@
+name: MAG architecture ratchet
+description: >-
+  Архитектурный храповик MAG: baseline как код, правила с ADR, EdgeDrift.
+  Падает на новом ребре без решения и на запрещённой связи; пишет отчёт в
+  job summary и комментарий в pull request.
+author: crruton
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  path:
+    description: Корень проверяемого репозитория (в нём architecture/baseline.yaml).
+    default: "."
+  edges:
+    description: JSON рёбер для не-Python проектов (вывод dependency-cruiser или [{from, to}]).
+    default: ""
+  github-token:
+    description: Токен с правом pull-requests write — для комментария в PR. Пусто — только job summary.
+    default: ""
+
+outputs:
+  failed:
+    description: "true, если проверка не пройдена"
+    value: ${{ steps.check.outputs.failed }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.13"
+
+    - name: Установить MAG
+      shell: bash
+      run: python -m pip install --quiet "${{ github.action_path }}"
+
+    - name: Архитектурный контроль
+      id: check
+      shell: bash
+      env:
+        MAG_PATH: ${{ inputs.path }}
+        MAG_EDGES: ${{ inputs.edges }}
+      run: |
+        set +e
+        args=(arch check --repo "$MAG_PATH" --format md --out "$RUNNER_TEMP/mag-arch.md")
+        [ -n "$MAG_EDGES" ] && args+=(--edges "$MAG_EDGES")
+        mag "${args[@]}" > /dev/null
+        code=$?
+        set -e
+        if [ "$code" -ge 2 ]; then echo "Ошибка запуска MAG (код $code)" >&2; exit "$code"; fi
+        cat "$RUNNER_TEMP/mag-arch.md" >> "$GITHUB_STEP_SUMMARY"
+        echo "failed=$([ "$code" -eq 1 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+    - name: Комментарий в pull request
+      if: inputs.github-token != '' && github.event_name == 'pull_request'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR: ${{ github.event.pull_request.number }}
+      run: |
+        marker='<!-- mag-arch -->'
+        body="$marker"$'\n'"$(cat "$RUNNER_TEMP/mag-arch.md")"
+        id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+          --jq "[.[] | select(.body | startswith(\"$marker\"))][0].id // empty")
+        if [ -n "$id" ]; then
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" > /dev/null
+        else
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" > /dev/null
+        fi
+
+    - name: Итог
+      if: steps.check.outputs.failed == 'true'
+      shell: bash
+      run: |
+        echo "Архитектурный контроль не пройден: см. отчёт в summary" >&2
+        exit 1

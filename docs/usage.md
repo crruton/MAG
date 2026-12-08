@@ -59,6 +59,34 @@ mag arch accept --repo .                # принять граф после р�
 mag arch check --repo . --edges deps.json   # другие языки: вывод dependency-cruiser или [{from, to}]
 ```
 
+**Planned-рёбра** — решение до реализации (слайд 24): ребро проходит до
+срока, после — нарушение, пока не выполнен `accept`:
+
+```yaml
+planned:
+- {edge: core -> billing, adr: ADR-0042, until: 2027-01-31, price_rub_month: 160000}
+rules:
+- {from: adapters, to: payments_db, mode: forbid, adr: ADR-0001, price_rub_month: 85800}
+```
+
+`price_rub_month` попадает в сообщение: «цена хака ≈ 85 800 ₽/мес».
+
+**В CI любого репозитория** — GitHub Action MAG:
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write
+steps:
+  - uses: actions/checkout@v4
+  - uses: crruton/MAG@prod          # или тег версии
+    with:
+      github-token: ${{ secrets.GITHUB_TOKEN }}
+```
+
+Отчёт уходит в job summary и в один комментарий PR (обновляется при
+повторном прогоне); при нарушении job падает.
+
 Python разбирается встроенно. Для JS/TS: `depcruise src --output-type json > deps.json`.
 Пример правил — `architecture/baseline.yaml` самого MAG: границы ADR-0001
 проверяются в его CI.
