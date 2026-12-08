@@ -548,6 +548,24 @@ def drift_register() -> dict:
             ],
             fieldConfig=rub_field(),
         ),
+        panel(
+            "table",
+            "Здоровье реестра: работает ли процесс (слайд 6)",
+            0,
+            22,
+            24,
+            6,
+            [
+                sql(
+                    f"""select project_id as "Проект", open_entries as "Открыто",
+                fixed as "Устранено", waivers as "Исключений",
+                fix_rate as "Устранено за срок, доля", window_months as "Срок, мес.",
+                median_lifetime_days as "Медианное время жизни, дней"
+                from mag.fact_register_health where {where} order by project_id"""
+                )
+            ],
+            fieldConfig={"defaults": {"decimals": 2}, "overrides": []},
+        ),
     ]
     return dashboard(
         "mag-register",
@@ -555,6 +573,90 @@ def drift_register() -> dict:
         panels,
         [SNAPSHOT_VAR],
         "Дрейфы и хаки: проценты, окупаемость, просрочки, классы H1–H9.",
+    )
+
+
+def agents() -> dict:
+    where = f"snapshot_date = {SNAP}"
+    panels = [
+        panel(
+            "table",
+            "Агенты и модели",
+            0,
+            0,
+            24,
+            9,
+            [
+                sql(
+                    f"""select project_id as "Проект", agent as "Агент", model as "Модель",
+                tasks as "Задач", closed_tasks as "Закрыто", runs as "Запусков",
+                failed_runs as "Неудачных", cost as "Токены, ₽",
+                cost_per_closed_task as "₽ на закрытую задачу", waste as "Потери, ₽",
+                cache_hit_ratio as "Доля чтения кэша",
+                cache_write_share as "Запись в кэш, доля стоимости", hint as "Подсказка"
+                from mag.fact_agent where {where}
+                order by cost_per_closed_task desc nulls last"""
+                )
+            ],
+            fieldConfig={"defaults": {"decimals": 2}, "overrides": []},
+        ),
+        panel(
+            "barchart",
+            "₽ на закрытую задачу по агентам",
+            0,
+            9,
+            12,
+            8,
+            [
+                sql(
+                    f"""select agent || ' · ' || model as "Агент", cost_per_closed_task as "₽"
+                from mag.fact_agent where {where} and cost_per_closed_task is not null
+                order by 2 desc"""
+                )
+            ],
+            fieldConfig=rub_field(),
+        ),
+        panel(
+            "barchart",
+            "Эффективность кэша",
+            12,
+            9,
+            12,
+            8,
+            [
+                sql(
+                    f"""select agent || ' · ' || model as "Агент",
+                cache_hit_ratio as "Доля чтения кэша",
+                cache_write_share as "Запись в кэш, доля стоимости"
+                from mag.fact_agent where {where} and cache_hit_ratio is not null"""
+                )
+            ],
+            fieldConfig=percent_field(),
+        ),
+        panel(
+            "timeseries",
+            "₽ на закрытую задачу по снимкам",
+            0,
+            17,
+            24,
+            8,
+            [
+                sql(
+                    """select snapshot_date::timestamp as time, agent || ' · ' || model as metric,
+               cost_per_closed_task as value from mag.fact_agent
+               where cost_per_closed_task is not null order by 1""",
+                    fmt="time_series",
+                )
+            ],
+            fieldConfig=rub_field(),
+        ),
+    ]
+    return dashboard(
+        "mag-agents",
+        "MAG · Агенты",
+        panels,
+        [SNAPSHOT_VAR],
+        "Себестоимость по агентам и моделям, неудачные запуски, эффективность кэша.",
     )
 
 
@@ -846,6 +948,7 @@ def alerts() -> dict:
 
 
 DASHBOARDS = {
+    "agents.json": agents,
     "portfolio.json": portfolio,
     "project.json": project,
     "drift-register.json": drift_register,

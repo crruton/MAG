@@ -7,7 +7,7 @@ from datetime import date
 from decimal import Decimal
 
 from mag.cost import as_date
-from mag.provenance import ASSUMED, Value, dec
+from mag.provenance import ASSUMED, MEASURED, Value, dec
 
 REQUIRED = (
     "id",
@@ -59,6 +59,8 @@ def validate(entries: list[dict]) -> list[str]:
             problems.append(f"drifts.yaml: запись {ident}: kind — {', '.join(KINDS)}")
         if entry.get("status") and entry["status"] not in STATUSES:
             problems.append(f"drifts.yaml: запись {ident}: status — {', '.join(STATUSES)}")
+        if entry.get("resolution") and entry["resolution"] not in ("fix", "waiver"):
+            problems.append(f"drifts.yaml: запись {ident}: resolution — fix или waiver")
         if entry.get("hack_class") and entry["hack_class"] not in HACK_CLASSES:
             problems.append(f"drifts.yaml: запись {ident}: hack_class — H1…H9")
         for axis in ("breadth", "exposure", "irreversibility"):
@@ -103,6 +105,11 @@ def evaluate(entries: list[dict], report_date: date, task_costs: dict[str, Value
                 "intent": entry.get("intent")
                 or ("adr" if entry.get("adr") else "task_id" if entry.get("task_ids") else "нет"),
                 "opened_at": opened.isoformat(),
+                "closed_at": as_date(entry.get("closed_at")).isoformat()
+                if entry.get("closed_at")
+                else None,
+                "resolution": entry.get("resolution")
+                or ("waiver" if status == "accepted" else "fix" if status == "fixed" else None),
                 "expires_at": expires.isoformat() if expires else None,
                 "interest": interest,
                 "principal": principal,
@@ -130,3 +137,54 @@ def evaluate(entries: list[dict], report_date: date, task_costs: dict[str, Value
         )
     )
     return rows
+
+
+def _median(values: list[int]) -> Decimal | None:
+    if not values:
+        return None
+    ordered = sorted(values)
+    mid = len(ordered) // 2
+    if len(ordered) % 2:
+        return Decimal(ordered[mid])
+    return (Decimal(ordered[mid - 1]) + Decimal(ordered[mid])) / 2
+
+
+def health(rows: list[dict], report_date: date, window_months: int = 4) -> dict:
+    """Метрики процесса реестра (спецификация register-health, слайд 6)."""
+    fixed = [r for r in rows if r["status"] == "fixed"]
+    waivers = [r for r in rows if r["resolution"] == "waiver"]
+    old = [
+        r
+        for r in rows
+        if months_between(date.fromisoformat(r["opened_at"]), report_date) >= window_months
+    ]
+    fixed_in_window = [
+        r
+        for r in old
+        if r["status"] == "fixed"
+        and r["closed_at"]
+        and months_between(date.fromisoformat(r["opened_at"]), date.fromisoformat(r["closed_at"]))
+        <= window_months
+    ]
+    lifetimes, undated = [], 0
+    for r in rows:
+        opened = date.fromisoformat(r["opened_at"])
+        if r["is_open"]:
+            lifetimes.append((report_date - opened).days)
+        elif r["closed_at"]:
+            lifetimes.append((date.fromisoformat(r["closed_at"]) - opened).days)
+        else:
+            undated += 1
+    return {
+        "open": sum(1 for r in rows if r["is_open"]),
+        "fixed": len(fixed),
+        "waivers": len(waivers),
+        "fix_rate": (
+            Value(Decimal(len(fixed_in_window)) / Decimal(len(old)), MEASURED)
+            if old
+            else Value.missing()
+        ),
+        "median_lifetime_days": _median(lifetimes),
+        "undated_closed": undated,
+        "window_months": window_months,
+    }

@@ -83,14 +83,20 @@ def _int(value) -> int:
     return int(value or 0)
 
 
-def task_runs(task_id: str, usage: dict, runs: list[dict], cfg: dict) -> list[dict]:
+def task_runs(
+    task_id: str, usage: dict, runs: list[dict], cfg: dict, agents: dict | None = None
+) -> list[dict]:
     """Записи agent_run для одной задачи по реальному формату Multica."""
     ordered = sorted(runs, key=lambda r: str(_first(r, "created_at", "started_at", default="")))
     first_started = _first(ordered[0], "started_at", "created_at") if ordered else None
     started = first_started or _first(usage, "started_at", "created_at")
-    agents = cfg.get("models_by_agent") or {}
+    agents = agents or {}
+    overrides = cfg.get("models_by_agent") or {}
     agent_id = _first(ordered[0], "agent_id") if ordered else None
-    model = agents.get(agent_id) or cfg.get("model") or "unknown"
+    known = agents.get(agent_id) or {}
+    # Модель агента из Multica; конфигурация — запасной вариант.
+    model = overrides.get(agent_id) or known.get("model") or cfg.get("model") or "unknown"
+    agent_name = known.get("name") or agent_id
     rows = []
     ticks = _int(usage.get("cost_usd_ticks"))
     total = {
@@ -111,7 +117,7 @@ def task_runs(task_id: str, usage: dict, runs: list[dict], cfg: dict) -> list[di
                 "cache_write_tokens": total["cache_write"] - uncosted["cache_write"],
                 "cost_usd": ticks / TICKS_PER_USD,
                 "is_aggregate": True,
-                "agent": agent_id,
+                "agent": agent_name,
             }
         )
         remaining = uncosted
@@ -129,7 +135,7 @@ def task_runs(task_id: str, usage: dict, runs: list[dict], cfg: dict) -> list[di
                 "cache_read_tokens": remaining["cache_read"],
                 "cache_write_tokens": remaining["cache_write"],
                 "is_aggregate": True,
-                "agent": agent_id,
+                "agent": agent_name,
             }
         )
     for index, run in enumerate(ordered):
@@ -144,7 +150,8 @@ def task_runs(task_id: str, usage: dict, runs: list[dict], cfg: dict) -> list[di
                 "is_rerun": index > 0 or _int(_first(run, "attempt", default=1)) > 1,
                 "status": _first(run, "status"),
                 "is_aggregate": False,
-                "agent": _first(run, "agent_id"),
+                "agent": (agents.get(_first(run, "agent_id")) or {}).get("name")
+                or _first(run, "agent_id"),
             }
         )
     return rows
@@ -155,6 +162,10 @@ def read(cfg: dict, workspace, cli: Callable[..., object] | None = None) -> dict
     project_map: dict[str, str] = cfg.get("projects") or {}
     data: dict[str, list[dict]] = {"task": [], "agent_run": [], "pull_request": []}
     page = int(cfg.get("page_size", 100))
+    try:
+        agents = {a.get("id"): a for a in _items(call("agent", "list")) if a.get("id")}
+    except Exception:  # noqa: BLE001 — без списка агентов работает запасная модель
+        agents = {}
     for multica_project, project_id in project_map.items():
         offset = 0
         while True:
@@ -171,14 +182,14 @@ def read(cfg: dict, workspace, cli: Callable[..., object] | None = None) -> dict
                 )
             )
             for issue in issues:
-                _issue(call, issue, project_id, cfg, data)
+                _issue(call, issue, project_id, cfg, data, agents)
             if len(issues) < page:
                 break
             offset += page
     return data
 
 
-def _issue(call, issue: dict, project_id: str, cfg: dict, data: dict) -> None:
+def _issue(call, issue: dict, project_id: str, cfg: dict, data: dict, agents: dict) -> None:
     task_id = str(_first(issue, "identifier", "id"))
     ref = str(_first(issue, "id", "identifier"))
     status = str(_first(issue, "status", default="unknown"))
@@ -203,7 +214,7 @@ def _issue(call, issue: dict, project_id: str, cfg: dict, data: dict) -> None:
         # Multica прямо говорит, что часть запусков не сообщила токены: затраты неполные.
         data["task"][-1]["usage_unreported_runs"] = int(usage["unreported_task_count"])
     runs = _items(call("issue", "runs", ref))
-    data["agent_run"].extend(task_runs(task_id, usage, runs, cfg))
+    data["agent_run"].extend(task_runs(task_id, usage, runs, cfg, agents))
     for pr in _items(call("issue", "pull-requests", ref)):
         number = _first(pr, "number")
         data["pull_request"].append(

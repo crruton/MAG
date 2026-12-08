@@ -76,6 +76,22 @@ class PriceBook:
             result = result + price.scale(Decimal(count) / MILLION)
         return result
 
+    def token_breakdown(self, run: dict) -> dict[str, Value]:
+        """Стоимость токенов запуска по типам: input, output, cache_read, cache_write, provider."""
+        if run.get("cost_usd") is not None:
+            return {"provider": self.token_cost(run)}
+        on = as_date(run.get("started_at"))
+        model = str(run.get("model") or "unknown")
+        out = {}
+        for token_type, field in TOKEN_FIELDS.items():
+            count = run.get(field) or 0
+            if count:
+                price = self.lookup("token", model, on, token_type)
+                out[token_type] = (
+                    price.scale(Decimal(count) / MILLION) if price else Value.missing()
+                )
+        return out
+
     def ci_cost(self, job: dict) -> Value:
         on = as_date(job.get("started_at"))
         price = self.lookup("ci_minute", str(job.get("runner") or "default"), on)

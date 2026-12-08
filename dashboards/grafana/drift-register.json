@@ -272,6 +272,40 @@
         "overrides": []
       },
       "id": 7
+    },
+    {
+      "type": "table",
+      "title": "Здоровье реестра: работает ли процесс (слайд 6)",
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 6
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select project_id as \"Проект\", open_entries as \"Открыто\", fixed as \"Устранено\", waivers as \"Исключений\", fix_rate as \"Устранено за срок, доля\", window_months as \"Срок, мес.\", median_lifetime_days as \"Медианное время жизни, дней\" from mag.fact_register_health where snapshot_date = '${snapshot}'::date order by project_id"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "id": 8
     }
   ]
 }

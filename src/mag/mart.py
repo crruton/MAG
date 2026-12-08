@@ -79,10 +79,25 @@ MIGRATIONS: list[str] = [
       add column if not exists failed_runs int,
       add column if not exists waste numeric;
     """,
+    # 3 — агенты и здоровье реестра (изменение agents-and-register-health)
+    """
+    create table if not exists mag.fact_agent (
+      snapshot_date date, project_id text, agent text, model text,
+      tasks int, closed_tasks int, runs int, failed_runs int,
+      cost numeric, cost_label text, cost_per_closed_task numeric, waste numeric,
+      cache_hit_ratio numeric, cache_write_share numeric, hint text,
+      primary key (snapshot_date, project_id, agent, model));
+    create table if not exists mag.fact_register_health (
+      snapshot_date date, project_id text, open_entries int, fixed int, waivers int,
+      fix_rate numeric, window_months int, median_lifetime_days numeric, undated_closed int,
+      primary key (snapshot_date, project_id));
+    """,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
 SNAPSHOT_TABLES = (
+    "fact_agent",
+    "fact_register_health",
     "fact_project_margin",
     "fact_task_cost",
     "fact_week",
@@ -220,6 +235,41 @@ def rows(model: dict) -> dict[str, list[tuple]]:
                 ", ".join(t["pull_requests"]),
                 t["failed_runs"],
                 _n(t["waste"]),
+            )
+        )
+    for a in model.get("agents", []):
+        out["fact_agent"].append(
+            (
+                day,
+                a["project_id"],
+                a["agent"],
+                a["model"],
+                a["tasks"],
+                a["closed_tasks"],
+                a["runs"],
+                a["failed_runs"],
+                _n(a["cost"]),
+                a["cost"].label,
+                _n(a["cost_per_closed_task"]),
+                _n(a["waste"]),
+                a["cache_hit_ratio"],
+                a["cache_write_share"],
+                a["hint"],
+            )
+        )
+    for p in model["projects"]:
+        h = p["register_health"]
+        out["fact_register_health"].append(
+            (
+                day,
+                p["id"],
+                h["open"],
+                h["fixed"],
+                h["waivers"],
+                _n(h["fix_rate"]),
+                h["window_months"],
+                h["median_lifetime_days"],
+                h["undated_closed"],
             )
         )
     for r in model["register"]:
