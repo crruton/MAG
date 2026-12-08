@@ -198,6 +198,9 @@ def _issue(call, issue: dict, project_id: str, cfg: dict, data: dict) -> None:
     )
     usage = call("issue", "usage", ref)
     usage = usage if isinstance(usage, dict) else {}
+    if usage.get("unreported_task_count"):
+        # Multica прямо говорит, что часть запусков не сообщила токены: затраты неполные.
+        data["task"][-1]["usage_unreported_runs"] = int(usage["unreported_task_count"])
     runs = _items(call("issue", "runs", ref))
     data["agent_run"].extend(task_runs(task_id, usage, runs, cfg))
     for pr in _items(call("issue", "pull-requests", ref)):
