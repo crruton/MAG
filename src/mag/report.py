@@ -34,6 +34,19 @@ def plain(value: Value | None, places: int = 2) -> str:
     return f"{value.amount:.{places}f}"
 
 
+def _breakdown(parts: dict) -> str:
+    if not parts:
+        return "—"
+    return " + ".join(f"{ch} {rub(v, label=False)}" for ch, v in parts.items())
+
+
+def _calibration(r: dict) -> str:
+    ratio = r["calibration_ratio"]
+    if ratio is None or not ratio.known:
+        return "—"
+    return f"измерено {rub(r['measured_monthly'], label=False)}/мес (×{ratio.amount:.2f})"
+
+
 def _target(p: dict) -> str:
     if p.get("target_margin") is None:
         return "не задана"
@@ -136,6 +149,7 @@ def sections(model: dict) -> list[tuple[str, list[str], list[list[str]]]]:
                 ["Деньги клиента на дрейф", rub(p.get("client_drift_money"))],
             ]
         rows += [
+            ["Калибровка Interest: измерено / заявлено, среднее", plain(p["calibration"])],
             ["Целевая маржа", _target(p)],
             [
                 "Потери на неудачных запусках",
@@ -258,6 +272,8 @@ def sections(model: dict) -> list[tuple[str, list[str], list[list[str]]]]:
                 "Приоритет",
                 "Тяжесть",
                 "Измерено по задачам",
+                "Interest из частей",
+                "Калибровка",
                 "Срок",
             ],
             [
@@ -271,6 +287,8 @@ def sections(model: dict) -> list[tuple[str, list[str], list[list[str]]]]:
                     f"{rub(r['measured_cost'])} по {r['measured_tasks']} задачам"
                     if r["measured_cost"]
                     else "—",
+                    _breakdown(r["interest_breakdown"]),
+                    _calibration(r),
                     r["expires_at"] or "—",
                 ]
                 for r in model["register"]

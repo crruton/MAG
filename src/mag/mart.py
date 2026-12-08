@@ -92,6 +92,15 @@ MIGRATIONS: list[str] = [
       fix_rate numeric, window_months int, median_lifetime_days numeric, undated_closed int,
       primary key (snapshot_date, project_id));
     """,
+    # 4 — Interest из частей и калибровка (изменение interest-parts-calibration)
+    """
+    alter table mag.fact_drift_entry
+      add column if not exists interest_breakdown jsonb,
+      add column if not exists measured_monthly numeric,
+      add column if not exists calibration_ratio numeric;
+    alter table mag.fact_project_margin
+      add column if not exists calibration numeric;
+    """,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -195,6 +204,8 @@ def rows(model: dict) -> dict[str, list[tuple]]:
                 p["waste"].label,
                 p["failed_runs"],
                 _n(p["failed_share"]),
+                # миграция 4
+                _n(p["calibration"]),
             )
         )
         for w in d["weeks"]:
@@ -299,6 +310,12 @@ def rows(model: dict) -> dict[str, list[tuple]]:
                 r["severity_band"],
                 _n(r["measured_cost"]),
                 r["measured_tasks"],
+                json.dumps(
+                    {ch: str(v.amount) for ch, v in r["interest_breakdown"].items() if v.known},
+                    ensure_ascii=False,
+                ),
+                _n(r["measured_monthly"]),
+                _n(r["calibration_ratio"]),
             )
         )
     return out

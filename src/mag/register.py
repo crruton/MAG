@@ -7,7 +7,7 @@ from datetime import date
 from decimal import Decimal
 
 from mag.cost import as_date
-from mag.provenance import ASSUMED, MEASURED, Value, dec
+from mag.provenance import ASSUMED, ESTIMATED, MEASURED, Value, dec, total, weakest
 
 REQUIRED = (
     "id",
@@ -23,6 +23,13 @@ STATUSES = ("open", "planned", "fixed", "accepted")
 KINDS = ("drift", "hack")
 HACK_CLASSES = tuple(f"H{i}" for i in range(1, 10))
 CLOSED = {"fixed"}
+CHANNELS = ("C1", "C2", "C3", "C4")
+PART_FIELDS = {
+    "hours": ("hours_per_event", "events_per_month"),
+    "risk": ("probability", "impact_rub"),
+    "rub": ("rub_month",),
+    "tasks": (),
+}
 
 
 def months_between(start: date, end: date) -> Decimal:
@@ -53,12 +60,26 @@ def validate(entries: list[dict]) -> list[str]:
     for index, entry in enumerate(entries):
         ident = entry.get("id") or f"#{index + 1}"
         for name in REQUIRED:
+            if name == "interest_rub_month" and entry.get("interest_parts"):
+                continue
             if entry.get(name) in (None, ""):
                 problems.append(f"drifts.yaml: запись {ident}: нет поля «{name}»")
         if entry.get("kind") and entry["kind"] not in KINDS:
             problems.append(f"drifts.yaml: запись {ident}: kind — {', '.join(KINDS)}")
         if entry.get("status") and entry["status"] not in STATUSES:
             problems.append(f"drifts.yaml: запись {ident}: status — {', '.join(STATUSES)}")
+        for index, part in enumerate(entry.get("interest_parts") or [], start=1):
+            needed = PART_FIELDS.get(part.get("kind"))
+            if needed is None:
+                problems.append(
+                    f"drifts.yaml: запись {ident}: часть {index} — kind: hours, risk, rub или tasks"
+                )
+                continue
+            if part.get("channel") not in CHANNELS:
+                problems.append(f"drifts.yaml: запись {ident}: часть {index} — channel C1…C4")
+            for name in needed:
+                if part.get(name) in (None, ""):
+                    problems.append(f"drifts.yaml: запись {ident}: часть {index} — нет «{name}»")
         if entry.get("resolution") and entry["resolution"] not in ("fix", "waiver"):
             problems.append(f"drifts.yaml: запись {ident}: resolution — fix или waiver")
         if entry.get("hack_class") and entry["hack_class"] not in HACK_CLASSES:
@@ -70,16 +91,56 @@ def validate(entries: list[dict]) -> list[str]:
     return problems
 
 
-def evaluate(entries: list[dict], report_date: date, task_costs: dict[str, Value]) -> list[dict]:
+def _monthly(measured: Value | None, age: Decimal) -> Value | None:
+    if measured is None or not measured.known:
+        return None
+    months = max(age, Decimal(1))
+    return Value(measured.amount / months, weakest(measured.label, ESTIMATED))
+
+
+def _from_parts(entry: dict, monthly: Value | None, hour_price) -> tuple[Value, dict, list[str]]:
+    """Interest из частей по каналам (слайд 8). Возвращает сумму, расшифровку, предупреждения."""
+    by_channel: dict[str, list[Value]] = {}
+    warnings = []
+    for part in entry["interest_parts"]:
+        kind = part["kind"]
+        if kind == "hours":
+            price = hour_price(str(part.get("role") or "default")) if hour_price else None
+            if price is None:
+                warnings.append(f"запись {entry['id']}: нет цены часа для части «hours»")
+                continue
+            value = price.scale(dec(part["hours_per_event"]) * dec(part["events_per_month"]))
+        elif kind == "risk":
+            value = Value(dec(part["probability"]) * dec(part["impact_rub"]), ASSUMED)
+        elif kind == "rub":
+            value = Value(dec(part["rub_month"]), part.get("label") or ASSUMED)
+        else:
+            if monthly is None:
+                warnings.append(f"запись {entry['id']}: часть «tasks» без измеренных задач")
+                continue
+            value = monthly
+        by_channel.setdefault(part["channel"], []).append(value)
+    breakdown = {ch: total(values) for ch, values in sorted(by_channel.items())}
+    values = list(breakdown.values())
+    interest = total(values, ASSUMED) if values else Value.missing()
+    if values:
+        interest = Value(interest.amount, weakest(*(v.label for v in values)))
+    return interest, breakdown, warnings
+
+
+def evaluate(
+    entries: list[dict],
+    report_date: date,
+    task_costs: dict[str, Value],
+    hour_price=None,
+) -> list[dict]:
     rows = []
     for entry in entries:
         status = entry.get("status") or "open"
-        interest = Value(dec(entry["interest_rub_month"]), ASSUMED)
         principal = Value(dec(entry["principal_rub"]), ASSUMED)
         opened = as_date(entry["opened_at"])
         expires = as_date(entry.get("expires_at"))
         age = months_between(opened, report_date) if opened <= report_date else Decimal(0)
-        accrued = interest.scale(age)
         is_open = status not in CLOSED
         linked = [task_costs[t] for t in entry.get("task_ids") or [] if t in task_costs]
         measured = None
@@ -87,6 +148,32 @@ def evaluate(entries: list[dict], report_date: date, task_costs: dict[str, Value
             measured = linked[0]
             for value in linked[1:]:
                 measured = measured + value
+        monthly = _monthly(measured, age)
+        warnings: list[str] = []
+        breakdown: dict[str, Value] = {}
+        declared = (
+            Value(dec(entry["interest_rub_month"]), ASSUMED)
+            if entry.get("interest_rub_month") not in (None, "")
+            else None
+        )
+        if entry.get("interest_parts"):
+            interest, breakdown, warnings = _from_parts(entry, monthly, hour_price)
+            if (
+                declared
+                and interest.known
+                and declared.amount
+                and (abs(interest.amount - declared.amount) / declared.amount > Decimal("0.1"))
+            ):
+                warnings.append(
+                    f"запись {entry['id']}: Interest из частей {interest.amount:,.0f} ₽ "
+                    f"расходится с заявленным {declared.amount:,.0f} ₽ больше чем на 10%".replace(
+                        ",", " "
+                    )
+                )
+        else:
+            interest = declared
+        accrued = interest.scale(age)
+        calibration = monthly.ratio(interest) if monthly is not None else None
         b, e, i = entry.get("breadth"), entry.get("exposure"), entry.get("irreversibility")
         severity = b * e * i if None not in (b, e, i) else None
         rows.append(
@@ -104,6 +191,10 @@ def evaluate(entries: list[dict], report_date: date, task_costs: dict[str, Value
                 "nature": entry.get("nature"),
                 "intent": entry.get("intent")
                 or ("adr" if entry.get("adr") else "task_id" if entry.get("task_ids") else "нет"),
+                "interest_breakdown": breakdown,
+                "measured_monthly": monthly,
+                "calibration_ratio": calibration,
+                "warnings": warnings,
                 "opened_at": opened.isoformat(),
                 "closed_at": as_date(entry.get("closed_at")).isoformat()
                 if entry.get("closed_at")

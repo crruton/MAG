@@ -20,7 +20,7 @@ python -m pip install -e ".[publish,s3]"   # без групп работает 
 | `mag.yaml` | источники, окна и пороги огибающей, правила импорта FOCUS |
 | `projects.yaml` | проекты: договор, цена или ставка, ETC и способ прогноза `etc_method` (`manual`, `run_rate`, `tasks`), целевая маржа `target_margin`, даты, центр затрат, ручные часы |
 | `prices.yaml` | ₽ за 1 млн токенов по модели, минута CI, себестоимость часа по ролям |
-| `drifts.yaml` | реестр дрейфов и хаков; для метрик процесса — `closed_at` и `resolution` (`fix`, `waiver`) |
+| `drifts.yaml` | реестр дрейфов и хаков; для метрик процесса — `closed_at` и `resolution` (`fix`, `waiver`); Interest можно задать частями `interest_parts` по каналам C1–C4 (пример — запись D-1 в `examples/workspace/drifts.yaml`) |
 | `inputs/*.csv` | данные без адаптера по [канонической схеме](canonical-schema.md) |
 
 Доступы к источникам — только переменные окружения (`MAG_CI_DSN`,

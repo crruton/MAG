@@ -511,7 +511,9 @@ def drift_register() -> dict:
                 payback_months as "Окупаемость, мес", accrued as "Накоплено",
                 cheaper_to_fix as "Дешевле исправить", expired as "Просрочено",
                 severity as "Тяжесть", severity_band as "Уровень", adr as "ADR",
-                measured_cost as "Измерено по задачам"
+                measured_cost as "Измерено по задачам",
+                interest_breakdown::text as "Interest по каналам",
+                measured_monthly as "Измерено в месяц", calibration_ratio as "Калибровка"
                 from mag.fact_drift_entry where {where}
                 order by cheaper_to_fix desc, expired desc, is_open desc, priority desc"""
                 )
