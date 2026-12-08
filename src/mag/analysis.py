@@ -213,7 +213,21 @@ def build(snapshot: Snapshot, settings: dict, drifts: list[dict]) -> dict:
     # --- реестр
     problems = register.validate(drifts)
     warnings.extend(problems)
-    entries = register.evaluate(drifts, report_date, task_total) if not problems else []
+    entries = (
+        register.evaluate(
+            drifts,
+            report_date,
+            task_total,
+            hour_price=lambda role: (
+                prices.lookup("hour", role, report_date)
+                or prices.lookup("hour", "default", report_date)
+            ),
+        )
+        if not problems
+        else []
+    )
+    for entry in entries:
+        warnings.extend(entry["warnings"])
 
     # --- проекты
     projects_out = []
@@ -345,6 +359,18 @@ def build(snapshot: Snapshot, settings: dict, drifts: list[dict]) -> dict:
 
     agents_out = _agents(run_facts, task_rows, settings.get("agents") or {})
     for row in projects_out:
+        ratios = [
+            e["calibration_ratio"].amount
+            for e in entries
+            if e["project_id"] == row["id"]
+            and e["calibration_ratio"] is not None
+            and e["calibration_ratio"].known
+        ]
+        row["calibration"] = (
+            Value(sum(ratios, Decimal(0)) / Decimal(len(ratios)), ESTIMATED)
+            if ratios
+            else Value.missing()
+        )
         row["register_health"] = register.health(
             [e for e in entries if e["project_id"] == row["id"]],
             report_date,

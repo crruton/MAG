@@ -79,3 +79,12 @@ create table if not exists mag.fact_agent (
       fix_rate numeric, window_months int, median_lifetime_days numeric, undated_closed int,
       primary key (snapshot_date, project_id));
 insert into mag.schema_version (version) values (3) on conflict do nothing;
+
+-- миграция 4
+alter table mag.fact_drift_entry
+      add column if not exists interest_breakdown jsonb,
+      add column if not exists measured_monthly numeric,
+      add column if not exists calibration_ratio numeric;
+    alter table mag.fact_project_margin
+      add column if not exists calibration numeric;
+insert into mag.schema_version (version) values (4) on conflict do nothing;
