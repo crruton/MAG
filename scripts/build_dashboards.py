@@ -18,6 +18,9 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "dashboards" / "grafana"
 ALERTS = ROOT / "deploy" / "grafana" / "provisioning" / "alerting" / "mag-alerts.yaml"
+# Схема витрины при первом запуске PostgreSQL стенда: оповещения и дашборды
+# работают на пустой витрине до первого «mag publish» (тот же код миграций).
+INIT_SQL = ROOT / "deploy" / "postgres" / "init" / "01-mag-schema.sql"
 
 PG = {"type": "grafana-postgresql-datasource", "uid": "${DS_MAG}"}
 LOKI = {"type": "loki", "uid": "mag-loki"}
@@ -786,6 +789,17 @@ def render() -> dict[Path, str]:
         OUT / name: json.dumps(build(), ensure_ascii=False, indent=2) + "\n"
         for name, build in DASHBOARDS.items()
     }
+    sys.path.insert(0, str(ROOT / "src"))
+    from mag import mart
+
+    files[INIT_SQL] = (
+        "-- Сгенерировано scripts/build_dashboards.py из mag.mart.MIGRATIONS — не править руками.\n"
+        + "".join(
+            f"\n-- миграция {n}\n{sql.strip()}\n"
+            f"insert into mag.schema_version (version) values ({n}) on conflict do nothing;\n"
+            for n, sql in enumerate(mart.MIGRATIONS, start=1)
+        )
+    )
     files[ALERTS] = (
         "# Сгенерировано scripts/build_dashboards.py — не править руками.\n"
         + yaml.safe_dump(alerts(), allow_unicode=True, sort_keys=False, width=1000)
