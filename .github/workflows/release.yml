@@ -1,0 +1,83 @@
+name: release
+
+# Релиз по тегу v* (ставится на коммит prod; E22.4).
+# 1. Тесты и сборка wheel + sdist.
+# 2. GitHub Release с заметками из раздела CHANGELOG этой версии и файлами пакета.
+# 3. PyPI — только когда переменная репозитория PYPI_PUBLISH = true: нужен
+#    доверенный издатель (trusted publishing) на pypi.org для этого workflow и
+#    окружения pypi. Токен PyPI в репозитории не хранится.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Версия тега совпадает с версией пакета
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg=$(python -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          test "$tag" = "$pkg" || { echo "Тег $tag, а в pyproject.toml $pkg" >&2; exit 1; }
+      - run: python -m pip install -e ".[dev]" build
+      - run: python -m pytest -q
+      - run: python -m build
+      - name: Заметки к релизу из CHANGELOG
+        run: |
+          python - <<'PY'
+          import os, re
+          version = os.environ["GITHUB_REF_NAME"].lstrip("v")
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          m = re.search(rf"^## \[{re.escape(version)}\].*?$(.*?)(?=^## \[|\Z)", text, re.M | re.S)
+          if not m:
+              raise SystemExit(f"В CHANGELOG.md нет раздела [{version}]")
+          open("release-notes.md", "w", encoding="utf-8").write(m.group(1).strip() + "\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: |
+            dist/
+            release-notes.md
+
+  github-release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+      - name: Опубликовать GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "MAG $GITHUB_REF_NAME" \
+            --notes-file release-notes.md \
+            --verify-tag
+
+  pypi:
+    needs: build
+    if: vars.PYPI_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/

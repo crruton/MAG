@@ -1,0 +1,22 @@
+# Канал оповещений Telegram (E22.3). Включается deploy/local.ps1, когда в
+# deploy/.env заданы MAG_TELEGRAM_BOT_TOKEN и MAG_TELEGRAM_CHAT_ID: файл
+# копируется в provisioning/alerting/. Значения Grafana берёт из окружения,
+# в файле их нет.
+apiVersion: 1
+contactPoints:
+  - orgId: 1
+    name: mag-telegram
+    receivers:
+      - uid: mag-telegram
+        type: telegram
+        settings:
+          bottoken: $MAG_TELEGRAM_BOT_TOKEN
+          chatid: $MAG_TELEGRAM_CHAT_ID
+        disableResolveMessage: false
+policies:
+  - orgId: 1
+    receiver: mag-telegram
+    group_by: ["grafana_folder", "alertname"]
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 12h

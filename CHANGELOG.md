@@ -5,8 +5,20 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-08
+
+Первый релиз: маржа проекта и дрейфы поставки, Grafana, наблюдаемость,
+FinOps, прогноз маржи, агенты, архитектурный храповик.
+
 ### Added
 
+- Релиз по тегу (E22.4): `.github/workflows/release.yml` — тесты, сборка wheel
+  и sdist, GitHub Release с заметками из CHANGELOG; публикация в PyPI через
+  доверенного издателя включается переменной `PYPI_PUBLISH`. Дистрибутив —
+  `mag-architecture-guide`, команда и пакет — `mag`.
+- Канал оповещений Telegram (E22.3): включается, когда в `deploy/.env` заданы
+  `MAG_TELEGRAM_BOT_TOKEN` и `MAG_TELEGRAM_CHAT_ID`; Grafana берёт значения из
+  окружения, в репозитории их нет. Стенд в CI проверяет загрузку канала.
 - Архитектурный храповик (v0.2: E6.2, E7.1–E7.4; изменение
   `architecture-ratchet`): `mag arch init|check|accept`, baseline как код
   (`architecture/baseline.yaml`: элементы, правила `forbid`/`warn` с ADR,

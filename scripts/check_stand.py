@@ -60,6 +60,11 @@ def main() -> int:
             ),
             f"источник {uid} здоров",
         )
+    if os.environ.get("MAG_TELEGRAM_BOT_TOKEN"):
+        points = get(f"{GRAFANA}/api/v1/provisioning/contact-points", auth=True)
+        if not any(p.get("name") == "mag-telegram" and p.get("type") == "telegram" for p in points):
+            raise SystemExit("НЕ ПРОШЛО: канал Telegram не загружен")
+        print("OK: канал оповещений Telegram загружен")
     rules = get(f"{GRAFANA}/api/v1/provisioning/alert-rules", auth=True)
     if len(rules) < 9:
         raise SystemExit(f"НЕ ПРОШЛО: загружено {len(rules)} правил оповещений из 9")

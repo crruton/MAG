@@ -50,6 +50,21 @@ function Initialize-EnvFile {
     Write-Host "Создан $EnvFile с новыми паролями (в git не попадает)."
 }
 
+function Sync-Telegram {
+    # Канал Telegram включается, только когда в deploy/.env заданы оба значения.
+    $target = Join-Path $Deploy 'grafana/provisioning/alerting/telegram.yaml'
+    $text = [System.IO.File]::ReadAllText($EnvFile)
+    $token = [regex]::Match($text, '(?m)^MAG_TELEGRAM_BOT_TOKEN=(\S+)').Success
+    $chat = [regex]::Match($text, '(?m)^MAG_TELEGRAM_CHAT_ID=(\S+)').Success
+    if ($token -and $chat) {
+        Copy-Item (Join-Path $Deploy 'grafana/optional/telegram.yaml') $target -Force
+        Write-Host 'Оповещения: канал Telegram включён.'
+    } elseif (Test-Path $target) {
+        Remove-Item $target -Force
+        Write-Host 'Оповещения: канал Telegram выключен (нет значений в deploy/.env).'
+    }
+}
+
 function Wait-Url([string]$Name, [string]$Url) {
     for ($i = 0; $i -lt 60; $i++) {
         try {
@@ -74,6 +89,7 @@ switch ($Action) {
     'up' {
         Start-DockerDesktop
         Initialize-EnvFile
+        Sync-Telegram
         if ($MulticaDir) {
             Write-Host 'Multica...'
             Invoke-Multica @('up', '-d')
