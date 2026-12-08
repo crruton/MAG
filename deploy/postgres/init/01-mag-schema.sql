@@ -88,3 +88,32 @@ alter table mag.fact_drift_entry
     alter table mag.fact_project_margin
       add column if not exists calibration numeric;
 insert into mag.schema_version (version) values (4) on conflict do nothing;
+
+-- миграция 5
+alter table mag.dim_snapshot add column if not exists workspace text not null default 'default';
+    alter table mag.dim_snapshot drop constraint if exists dim_snapshot_pkey;
+    alter table mag.dim_snapshot add primary key (workspace, snapshot_date);
+    alter table mag.dim_project add column if not exists workspace text not null default 'default';
+    alter table mag.dim_project drop constraint if exists dim_project_pkey;
+    alter table mag.dim_project add primary key (workspace, snapshot_date, project_id);
+    alter table mag.fact_project_margin add column if not exists workspace text not null default 'default';
+    alter table mag.fact_project_margin drop constraint if exists fact_project_margin_pkey;
+    alter table mag.fact_project_margin add primary key (workspace, snapshot_date, project_id);
+    alter table mag.fact_task_cost add column if not exists workspace text not null default 'default';
+    alter table mag.fact_task_cost drop constraint if exists fact_task_cost_pkey;
+    alter table mag.fact_task_cost add primary key (workspace, snapshot_date, task_id);
+    alter table mag.fact_week add column if not exists workspace text not null default 'default';
+    alter table mag.fact_week drop constraint if exists fact_week_pkey;
+    alter table mag.fact_week add primary key (workspace, snapshot_date, project_id, week_start);
+    alter table mag.fact_drift_entry add column if not exists workspace text not null default 'default';
+    alter table mag.fact_drift_entry drop constraint if exists fact_drift_entry_pkey;
+    alter table mag.fact_drift_entry add primary key (workspace, snapshot_date, entry_id);
+    alter table mag.fact_agent add column if not exists workspace text not null default 'default';
+    alter table mag.fact_agent drop constraint if exists fact_agent_pkey;
+    alter table mag.fact_agent add primary key (workspace, snapshot_date, project_id, agent, model);
+    alter table mag.fact_register_health add column if not exists workspace text not null default 'default';
+    alter table mag.fact_register_health drop constraint if exists fact_register_health_pkey;
+    alter table mag.fact_register_health add primary key (workspace, snapshot_date, project_id);
+    alter table mag.run add column if not exists workspace text not null default 'default';
+    alter table mag.source_status add column if not exists workspace text not null default 'default';
+insert into mag.schema_version (version) values (5) on conflict do nothing;

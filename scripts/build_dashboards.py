@@ -10,6 +10,7 @@ CI проверяет, что файлы совпадают с выводом г
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -25,8 +26,14 @@ INIT_SQL = ROOT / "deploy" / "postgres" / "init" / "01-mag-schema.sql"
 PG = {"type": "grafana-postgresql-datasource", "uid": "${DS_MAG}"}
 LOKI = {"type": "loki", "uid": "mag-loki"}
 VM = {"type": "prometheus", "uid": "mag-vm"}
-LATEST = "(select max(snapshot_date) from mag.dim_snapshot)"
+LATEST = "(select max(snapshot_date) from mag.dim_snapshot where workspace = '${workspace}')"
+# Оповещения: последний снимок каждого рабочего каталога (E22.1).
+LATEST_PAIR = (
+    "(workspace, snapshot_date) in "
+    "(select workspace, max(snapshot_date) from mag.dim_snapshot group by workspace)"
+)
 SNAP = "'${snapshot}'::date"
+WS = "workspace = '${workspace}'"
 
 
 def ds_var() -> dict:
@@ -54,15 +61,20 @@ def query_var(name: str, label: str, sql: str) -> dict:
     }
 
 
+WORKSPACE_VAR = query_var(
+    "workspace",
+    "Рабочий каталог",
+    "select distinct workspace from mag.dim_snapshot order by 1",
+)
 SNAPSHOT_VAR = query_var(
     "snapshot",
     "Снимок",
-    "select snapshot_date::text from mag.dim_snapshot order by snapshot_date desc",
+    f"select snapshot_date::text from mag.dim_snapshot where {WS} order by snapshot_date desc",
 )
 PROJECT_VAR = query_var(
     "project",
     "Проект",
-    f"select project_id from mag.dim_project where snapshot_date = {SNAP} order by 1",
+    f"select project_id from mag.dim_project where snapshot_date = {SNAP} and {WS} order by 1",
 )
 
 
@@ -78,7 +90,12 @@ def panel(kind, title, x, y, w, h, targets, **extra) -> dict:
     return out
 
 
+SNAP_RE = re.compile(r"\b(\w+\.)?snapshot_date = '\$\{snapshot\}'::date")
+
+
 def sql(text: str, fmt: str = "table", ref: str = "A") -> dict:
+    # Каждый фильтр по снимку дополняется фильтром по рабочему каталогу (E22.1).
+    text = SNAP_RE.sub(lambda m: f"{m.group(0)} and {m.group(1) or ''}{WS}", text)
     return {
         "refId": ref,
         "datasource": PG,
@@ -210,8 +227,8 @@ def portfolio() -> dict:
             8,
             [
                 sql(
-                    """select snapshot_date::timestamp as time, project_id as metric, margin as value
-               from mag.fact_project_margin where margin is not null order by 1""",
+                    f"""select snapshot_date::timestamp as time, project_id as metric, margin as value
+               from mag.fact_project_margin where margin is not null and {WS} order by 1""",
                     fmt="time_series",
                 )
             ],
@@ -226,8 +243,8 @@ def portfolio() -> dict:
             8,
             [
                 sql(
-                    """select snapshot_date::timestamp as time, project_id as metric, mlr as value
-               from mag.fact_project_margin where mlr is not null order by 1""",
+                    f"""select snapshot_date::timestamp as time, project_id as metric, mlr as value
+               from mag.fact_project_margin where mlr is not null and {WS} order by 1""",
                     fmt="time_series",
                 )
             ],
@@ -252,7 +269,7 @@ def portfolio() -> dict:
         "mag-portfolio",
         "MAG · Портфель",
         panels,
-        [SNAPSHOT_VAR],
+        [WORKSPACE_VAR, SNAPSHOT_VAR],
         "Маржа, затраты поставки и дрейфы по проектам. Метки: измерено, оценка, допущение.",
     )
 
@@ -431,7 +448,7 @@ def project() -> dict:
         "mag-project",
         "MAG · Проект",
         panels,
-        [SNAPSHOT_VAR, PROJECT_VAR],
+        [WORKSPACE_VAR, SNAPSHOT_VAR, PROJECT_VAR],
         "Себестоимость задачи против огибающей p95, каналы затрат, переделки.",
     )
 
@@ -573,7 +590,7 @@ def drift_register() -> dict:
         "mag-register",
         "MAG · Реестр дрейфов",
         panels,
-        [SNAPSHOT_VAR],
+        [WORKSPACE_VAR, SNAPSHOT_VAR],
         "Дрейфы и хаки: проценты, окупаемость, просрочки, классы H1–H9.",
     )
 
@@ -644,9 +661,9 @@ def agents() -> dict:
             8,
             [
                 sql(
-                    """select snapshot_date::timestamp as time, agent || ' · ' || model as metric,
+                    f"""select snapshot_date::timestamp as time, agent || ' · ' || model as metric,
                cost_per_closed_task as value from mag.fact_agent
-               where cost_per_closed_task is not null order by 1""",
+               where cost_per_closed_task is not null and {WS} order by 1""",
                     fmt="time_series",
                 )
             ],
@@ -657,7 +674,7 @@ def agents() -> dict:
         "mag-agents",
         "MAG · Агенты",
         panels,
-        [SNAPSHOT_VAR],
+        [WORKSPACE_VAR, SNAPSHOT_VAR],
         "Себестоимость по агентам и моделям, неудачные запуски, эффективность кэша.",
     )
 
@@ -671,7 +688,11 @@ def health() -> dict:
             0,
             6,
             4,
-            [sql("select current_date - max(snapshot_date) as days from mag.dim_snapshot")],
+            [
+                sql(
+                    f"select current_date - max(snapshot_date) as days from mag.dim_snapshot where {WS}"
+                )
+            ],
             fieldConfig={
                 "defaults": {
                     "thresholds": {
@@ -691,7 +712,7 @@ def health() -> dict:
             4,
             [
                 sql(
-                    "select count(*) from mag.run where result <> 'ok' "
+                    f"select count(*) from mag.run where result <> 'ok' and {WS} "
                     "and finished_at > now() - interval '7 days'"
                 )
             ],
@@ -705,8 +726,8 @@ def health() -> dict:
             4,
             [
                 sql(
-                    """select count(*) from mag.source_status where run_id = (
-                 select run_id from mag.run where command = 'snapshot'
+                    f"""select count(*) from mag.source_status where run_id = (
+                 select run_id from mag.run where command = 'snapshot' and {WS}
                  order by started_at desc limit 1) and status <> 'ok'"""
                 )
             ],
@@ -734,9 +755,9 @@ def health() -> dict:
             9,
             [
                 sql(
-                    """select started_at as "Начало", command as "Команда", result as "Итог",
+                    f"""select started_at as "Начало", command as "Команда", result as "Итог",
                duration_ms as "мс", records as "Записей", error as "Ошибка"
-               from mag.run order by started_at desc limit 100"""
+               from mag.run where {WS} order by started_at desc limit 100"""
                 )
             ],
         ),
@@ -749,10 +770,10 @@ def health() -> dict:
             9,
             [
                 sql(
-                    """select r.started_at as "Запуск", s.source as "Источник", s.status as "Статус",
+                    f"""select r.started_at as "Запуск", s.source as "Источник", s.status as "Статус",
                s.records as "Записей", s.reason as "Причина"
                from mag.source_status s join mag.run r using (run_id)
-               order by r.started_at desc limit 100"""
+               where r.{WS} order by r.started_at desc limit 100"""
                 )
             ],
         ),
@@ -787,7 +808,7 @@ def health() -> dict:
         "mag-health",
         "MAG · Здоровье",
         panels,
-        [],
+        [WORKSPACE_VAR],
         "Свежесть данных, запуски, источники, логи и метрики MAG.",
     )
 
@@ -836,9 +857,9 @@ ALERT_RULES = [
     (
         "mag-margin-below-target",
         "Маржа проекта ниже целевой",
-        f"""select project_id, (target_margin - margin_pct)::float as value
+        f"""select workspace, project_id, (target_margin - margin_pct)::float as value
          from mag.fact_project_margin
-         where snapshot_date = {LATEST} and below_target""",
+         where {LATEST_PAIR} and below_target""",
         0,
         "Прогноз маржи проекта {{ $labels.project_id }} ниже целевой",
         "critical",
@@ -847,11 +868,12 @@ ALERT_RULES = [
     (
         "mag-drift-two-weeks",
         "Дрейф себестоимости две недели подряд",
-        f"""select project_id, count(*)::float as value from (
-           select project_id, is_drift,
-                  row_number() over (partition by project_id order by week_start desc) as rn
-           from mag.fact_week where snapshot_date = {LATEST}) w
-         where rn <= 2 and is_drift group by project_id""",
+        f"""select workspace, project_id, count(*)::float as value from (
+           select workspace, project_id, is_drift,
+                  row_number() over (partition by workspace, project_id
+                                     order by week_start desc) as rn
+           from mag.fact_week where {LATEST_PAIR}) w
+         where rn <= 2 and is_drift group by workspace, project_id""",
         1,
         "Себестоимость задач выше огибающей × порог две недели подряд: проект {{ $labels.project_id }}",
         "warning",
@@ -860,8 +882,8 @@ ALERT_RULES = [
     (
         "mag-mlr-high",
         "MLR проекта выше порога",
-        f"""select project_id, mlr::float as value from mag.fact_project_margin
-         where snapshot_date = {LATEST} and mlr is not null""",
+        f"""select workspace, project_id, mlr::float as value from mag.fact_project_margin
+         where {LATEST_PAIR} and mlr is not null""",
         0.05,
         "MLR проекта {{ $labels.project_id }} выше 5%",
         "warning",
@@ -870,8 +892,8 @@ ALERT_RULES = [
     (
         "mag-waiver-expired",
         "Просроченное исключение",
-        f"""select project_id, count(*)::float as value from mag.fact_drift_entry
-         where snapshot_date = {LATEST} and expired group by project_id""",
+        f"""select workspace, project_id, count(*)::float as value from mag.fact_drift_entry
+         where {LATEST_PAIR} and expired group by workspace, project_id""",
         0,
         "Есть просроченные записи реестра: проект {{ $labels.project_id }}",
         "warning",
@@ -880,8 +902,8 @@ ALERT_RULES = [
     (
         "mag-hack-cheaper-to-fix",
         "Хак дороже исправления",
-        f"""select project_id, count(*)::float as value from mag.fact_drift_entry
-         where snapshot_date = {LATEST} and cheaper_to_fix group by project_id""",
+        f"""select workspace, project_id, count(*)::float as value from mag.fact_drift_entry
+         where {LATEST_PAIR} and cheaper_to_fix group by workspace, project_id""",
         0,
         "Накопленные проценты хака больше стоимости исправления: проект {{ $labels.project_id }}",
         "warning",
@@ -890,7 +912,8 @@ ALERT_RULES = [
     (
         "mag-data-stale",
         "Данные MAG устарели",
-        "select (current_date - max(snapshot_date))::float as value from mag.dim_snapshot",
+        "select workspace, (current_date - max(snapshot_date))::float as value "
+        "from mag.dim_snapshot group by workspace",
         8,
         "Последний снимок старше 8 дней: дашборды показывают старые цифры",
         "critical",
@@ -899,8 +922,9 @@ ALERT_RULES = [
     (
         "mag-run-failed",
         "Запуск MAG упал",
-        """select command, count(*)::float as value from mag.run
-        where result <> 'ok' and finished_at > now() - interval '1 day' group by command""",
+        """select workspace, command, count(*)::float as value from mag.run
+        where result <> 'ok' and finished_at > now() - interval '1 day'
+        group by workspace, command""",
         0,
         "Команда {{ $labels.command }} завершилась ошибкой за последние сутки",
         "critical",
@@ -909,12 +933,12 @@ ALERT_RULES = [
     (
         "mag-source-down",
         "Источник недоступен два запуска подряд",
-        """select source, count(*)::float as value from (
-          select s.source, s.status,
-                 row_number() over (partition by s.source order by r.started_at desc) as rn
+        """select workspace, source, count(*)::float as value from (
+          select s.workspace, s.source, s.status,
+                 row_number() over (partition by s.workspace, s.source order by r.started_at desc) as rn
           from mag.source_status s join mag.run r using (run_id)
           where r.command = 'snapshot') x
-        where rn <= 2 and status <> 'ok' group by source""",
+        where rn <= 2 and status <> 'ok' group by workspace, source""",
         1,
         "Источник {{ $labels.source }} недоступен два снимка подряд",
         "critical",
@@ -923,9 +947,9 @@ ALERT_RULES = [
     (
         "mag-missing-price",
         "Нет цены для модели или роли",
-        f"""select count(*)::float as value from mag.dim_snapshot,
+        f"""select workspace, count(*)::float as value from mag.dim_snapshot,
            jsonb_array_elements_text(warnings) w
-         where snapshot_date = {LATEST} and w like 'Нет цены%'""",
+         where {LATEST_PAIR} and w like 'Нет цены%' group by workspace""",
         0,
         "В последнем снимке есть записи без цены — они не вошли в затраты",
         "warning",

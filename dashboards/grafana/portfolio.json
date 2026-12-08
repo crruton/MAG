@@ -27,6 +27,20 @@
         "hide": 0
       },
       {
+        "name": "workspace",
+        "label": "Рабочий каталог",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "${DS_MAG}"
+        },
+        "query": "select distinct workspace from mag.dim_snapshot order by 1",
+        "definition": "select distinct workspace from mag.dim_snapshot order by 1",
+        "refresh": 1,
+        "sort": 0,
+        "hide": 0
+      },
+      {
         "name": "snapshot",
         "label": "Снимок",
         "type": "query",
@@ -34,8 +48,8 @@
           "type": "grafana-postgresql-datasource",
           "uid": "${DS_MAG}"
         },
-        "query": "select snapshot_date::text from mag.dim_snapshot order by snapshot_date desc",
-        "definition": "select snapshot_date::text from mag.dim_snapshot order by snapshot_date desc",
+        "query": "select snapshot_date::text from mag.dim_snapshot where workspace = '${workspace}' order by snapshot_date desc",
+        "definition": "select snapshot_date::text from mag.dim_snapshot where workspace = '${workspace}' order by snapshot_date desc",
         "refresh": 1,
         "sort": 0,
         "hide": 0
@@ -66,7 +80,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select sum(margin) as margin from mag.fact_project_margin where snapshot_date = '${snapshot}'::date"
+          "rawSql": "select sum(margin) as margin from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and workspace = '${workspace}'"
         }
       ],
       "fieldConfig": {
@@ -101,7 +115,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select sum(cost_actual) as cost from mag.fact_project_margin where snapshot_date = '${snapshot}'::date"
+          "rawSql": "select sum(cost_actual) as cost from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and workspace = '${workspace}'"
         }
       ],
       "fieldConfig": {
@@ -136,7 +150,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select sum(drift_cost) as drift from mag.fact_project_margin where snapshot_date = '${snapshot}'::date"
+          "rawSql": "select sum(drift_cost) as drift from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and workspace = '${workspace}'"
         }
       ],
       "fieldConfig": {
@@ -171,7 +185,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select sum(interest) as interest from mag.fact_project_margin where snapshot_date = '${snapshot}'::date"
+          "rawSql": "select sum(interest) as interest from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and workspace = '${workspace}'"
         }
       ],
       "fieldConfig": {
@@ -206,7 +220,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select d.name as \"Проект\", m.contract as \"Договор\", m.revenue as \"Выручка\", m.revenue_label as \"Метка выручки\", m.cost_actual as \"Затраты поставки\", m.margin as \"Маржа\", m.margin_pct as \"Маржа, доля\", m.margin_label as \"Метка маржи\", m.drift_cost as \"Затраты на дрейф\", m.mlr as \"MLR\", m.mlr_label as \"Метка MLR\", m.target_margin as \"Целевая маржа\", m.below_target as \"Ниже цели\", m.margin_x1_5 as \"Маржа при остатке ×1,5\", m.waste as \"Потери на неудачных запусках\", d.cost_center as \"Центр затрат\" from mag.fact_project_margin m join mag.dim_project d using (snapshot_date, project_id) where m.snapshot_date = '${snapshot}'::date order by m.margin"
+          "rawSql": "select d.name as \"Проект\", m.contract as \"Договор\", m.revenue as \"Выручка\", m.revenue_label as \"Метка выручки\", m.cost_actual as \"Затраты поставки\", m.margin as \"Маржа\", m.margin_pct as \"Маржа, доля\", m.margin_label as \"Метка маржи\", m.drift_cost as \"Затраты на дрейф\", m.mlr as \"MLR\", m.mlr_label as \"Метка MLR\", m.target_margin as \"Целевая маржа\", m.below_target as \"Ниже цели\", m.margin_x1_5 as \"Маржа при остатке ×1,5\", m.waste as \"Потери на неудачных запусках\", d.cost_center as \"Центр затрат\" from mag.fact_project_margin m join mag.dim_project d using (snapshot_date, project_id) where m.snapshot_date = '${snapshot}'::date and m.workspace = '${workspace}' order by m.margin"
         }
       ],
       "fieldConfig": {
@@ -240,7 +254,7 @@
           "format": "time_series",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select snapshot_date::timestamp as time, project_id as metric, margin as value from mag.fact_project_margin where margin is not null order by 1"
+          "rawSql": "select snapshot_date::timestamp as time, project_id as metric, margin as value from mag.fact_project_margin where margin is not null and workspace = '${workspace}' order by 1"
         }
       ],
       "fieldConfig": {
@@ -275,7 +289,7 @@
           "format": "time_series",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select snapshot_date::timestamp as time, project_id as metric, mlr as value from mag.fact_project_margin where mlr is not null order by 1"
+          "rawSql": "select snapshot_date::timestamp as time, project_id as metric, mlr as value from mag.fact_project_margin where mlr is not null and workspace = '${workspace}' order by 1"
         }
       ],
       "fieldConfig": {
@@ -310,7 +324,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select w as \"Предупреждение\" from mag.dim_snapshot, jsonb_array_elements_text(warnings) w where snapshot_date = '${snapshot}'::date"
+          "rawSql": "select w as \"Предупреждение\" from mag.dim_snapshot, jsonb_array_elements_text(warnings) w where snapshot_date = '${snapshot}'::date and workspace = '${workspace}'"
         }
       ],
       "id": 8

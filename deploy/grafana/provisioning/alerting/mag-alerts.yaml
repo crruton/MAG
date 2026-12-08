@@ -29,7 +29,7 @@ groups:
         format: table
         rawQuery: true
         editorMode: code
-        rawSql: select project_id, (target_margin - margin_pct)::float as value from mag.fact_project_margin where snapshot_date = (select max(snapshot_date) from mag.dim_snapshot) and below_target
+        rawSql: select workspace, project_id, (target_margin - margin_pct)::float as value from mag.fact_project_margin where (workspace, snapshot_date) in (select workspace, max(snapshot_date) from mag.dim_snapshot group by workspace) and below_target
     - refId: C
       datasourceUid: __expr__
       model:
@@ -64,7 +64,7 @@ groups:
         format: table
         rawQuery: true
         editorMode: code
-        rawSql: select project_id, count(*)::float as value from ( select project_id, is_drift, row_number() over (partition by project_id order by week_start desc) as rn from mag.fact_week where snapshot_date = (select max(snapshot_date) from mag.dim_snapshot)) w where rn <= 2 and is_drift group by project_id
+        rawSql: select workspace, project_id, count(*)::float as value from ( select workspace, project_id, is_drift, row_number() over (partition by workspace, project_id order by week_start desc) as rn from mag.fact_week where (workspace, snapshot_date) in (select workspace, max(snapshot_date) from mag.dim_snapshot group by workspace)) w where rn <= 2 and is_drift group by workspace, project_id
     - refId: C
       datasourceUid: __expr__
       model:
@@ -99,7 +99,7 @@ groups:
         format: table
         rawQuery: true
         editorMode: code
-        rawSql: select project_id, mlr::float as value from mag.fact_project_margin where snapshot_date = (select max(snapshot_date) from mag.dim_snapshot) and mlr is not null
+        rawSql: select workspace, project_id, mlr::float as value from mag.fact_project_margin where (workspace, snapshot_date) in (select workspace, max(snapshot_date) from mag.dim_snapshot group by workspace) and mlr is not null
     - refId: C
       datasourceUid: __expr__
       model:
@@ -134,7 +134,7 @@ groups:
         format: table
         rawQuery: true
         editorMode: code
-        rawSql: select project_id, count(*)::float as value from mag.fact_drift_entry where snapshot_date = (select max(snapshot_date) from mag.dim_snapshot) and expired group by project_id
+        rawSql: select workspace, project_id, count(*)::float as value from mag.fact_drift_entry where (workspace, snapshot_date) in (select workspace, max(snapshot_date) from mag.dim_snapshot group by workspace) and expired group by workspace, project_id
     - refId: C
       datasourceUid: __expr__
       model:
@@ -169,7 +169,7 @@ groups:
         format: table
         rawQuery: true
         editorMode: code
-        rawSql: select project_id, count(*)::float as value from mag.fact_drift_entry where snapshot_date = (select max(snapshot_date) from mag.dim_snapshot) and cheaper_to_fix group by project_id
+        rawSql: select workspace, project_id, count(*)::float as value from mag.fact_drift_entry where (workspace, snapshot_date) in (select workspace, max(snapshot_date) from mag.dim_snapshot group by workspace) and cheaper_to_fix group by workspace, project_id
     - refId: C
       datasourceUid: __expr__
       model:
@@ -209,7 +209,7 @@ groups:
         format: table
         rawQuery: true
         editorMode: code
-        rawSql: select (current_date - max(snapshot_date))::float as value from mag.dim_snapshot
+        rawSql: select workspace, (current_date - max(snapshot_date))::float as value from mag.dim_snapshot group by workspace
     - refId: C
       datasourceUid: __expr__
       model:
@@ -244,7 +244,7 @@ groups:
         format: table
         rawQuery: true
         editorMode: code
-        rawSql: select command, count(*)::float as value from mag.run where result <> 'ok' and finished_at > now() - interval '1 day' group by command
+        rawSql: select workspace, command, count(*)::float as value from mag.run where result <> 'ok' and finished_at > now() - interval '1 day' group by workspace, command
     - refId: C
       datasourceUid: __expr__
       model:
@@ -279,7 +279,7 @@ groups:
         format: table
         rawQuery: true
         editorMode: code
-        rawSql: select source, count(*)::float as value from ( select s.source, s.status, row_number() over (partition by s.source order by r.started_at desc) as rn from mag.source_status s join mag.run r using (run_id) where r.command = 'snapshot') x where rn <= 2 and status <> 'ok' group by source
+        rawSql: select workspace, source, count(*)::float as value from ( select s.workspace, s.source, s.status, row_number() over (partition by s.workspace, s.source order by r.started_at desc) as rn from mag.source_status s join mag.run r using (run_id) where r.command = 'snapshot') x where rn <= 2 and status <> 'ok' group by workspace, source
     - refId: C
       datasourceUid: __expr__
       model:
@@ -314,7 +314,7 @@ groups:
         format: table
         rawQuery: true
         editorMode: code
-        rawSql: select count(*)::float as value from mag.dim_snapshot, jsonb_array_elements_text(warnings) w where snapshot_date = (select max(snapshot_date) from mag.dim_snapshot) and w like 'Нет цены%'
+        rawSql: select workspace, count(*)::float as value from mag.dim_snapshot, jsonb_array_elements_text(warnings) w where (workspace, snapshot_date) in (select workspace, max(snapshot_date) from mag.dim_snapshot group by workspace) and w like 'Нет цены%' group by workspace
     - refId: C
       datasourceUid: __expr__
       model:

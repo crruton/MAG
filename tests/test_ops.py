@@ -241,3 +241,21 @@ def test_publish_is_idempotent_and_refuses_newer_schema(example_ws):
         with psycopg.connect(dsn) as conn, conn.cursor() as cur:
             cur.execute("delete from mag.schema_version where version = 999")
             conn.commit()
+
+
+@pytest.mark.skipif(not os.environ.get("MAG_TEST_DSN"), reason="нужен PostgreSQL (MAG_TEST_DSN)")
+def test_two_workspaces_same_date_do_not_overwrite(example_ws):
+    import psycopg
+
+    _, _, model = _example(example_ws)
+    dsn = os.environ["MAG_TEST_DSN"]
+    mart.publish(model, [], dsn, workspace="ws-a")
+    mart.publish(model, [], dsn, workspace="ws-b")
+    mart.publish(model, [], dsn, workspace="ws-a")
+    with psycopg.connect(dsn) as conn, conn.cursor() as cur:
+        cur.execute(
+            "select workspace, count(*) from mag.fact_project_margin "
+            "where snapshot_date = %s and workspace in ('ws-a', 'ws-b') group by 1 order by 1",
+            (model["snapshot_date"],),
+        )
+        assert cur.fetchall() == [("ws-a", 2), ("ws-b", 2)]

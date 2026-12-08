@@ -75,6 +75,11 @@ class Workspace:
     drifts: list[dict] = field(default_factory=list)
 
     @property
+    def workspace_id(self) -> str:
+        """Ключ каталога в витрине: несколько каталогов в одной витрине (E22.1)."""
+        return str(self.settings.get("workspace_id") or "default")
+
+    @property
     def snapshots(self) -> Path:
         return self.root / "snapshots"
 
