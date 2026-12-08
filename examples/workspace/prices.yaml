@@ -1,0 +1,10 @@
+# Цены выдуманы. Токены — ₽ за 1 млн, минута CI — ₽, час — себестоимость часа.
+prices:
+  - {kind: token, key: agent-large, token_type: input, rub: 300, valid_from: 2026-01-01}
+  - {kind: token, key: agent-large, token_type: output, rub: 1500, valid_from: 2026-01-01}
+  - {kind: token, key: agent-large, token_type: cache_read, rub: 30, valid_from: 2026-01-01}
+  - {kind: token, key: agent-large, token_type: cache_write, rub: 375, valid_from: 2026-01-01}
+  - {kind: ci_minute, key: default, rub: 4, valid_from: 2026-01-01}
+  # 350 000 ₽ ÷ 160 ч = 2 190 ₽/ч (слайд 8)
+  - {kind: hour, key: default, rub: 2190, valid_from: 2026-01-01}
+  - {kind: hour, key: qa, rub: 1800, valid_from: 2026-01-01}
