@@ -16,6 +16,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 GRAFANA = "http://127.0.0.1:3000"
 LOKI = "http://127.0.0.1:3100"
@@ -99,6 +100,19 @@ def main() -> int:
         "метрики MAG в VictoriaMetrics",
     )
     print(f"  метрики: {', '.join(sorted(names))}")
+    for path in sorted(Path(__file__).resolve().parent.parent.glob("dashboards/grafana/*.json")):
+        board = json.loads(path.read_text(encoding="utf-8"))
+        for item in board["panels"]:
+            for target in item["targets"]:
+                if target.get("datasource", {}).get("type") != "prometheus":
+                    continue
+                query = urllib.parse.urlencode({"query": target["expr"]})
+                result = get(f"{VM}/api/v1/query?{query}")["data"]["result"]
+                if not result:
+                    raise SystemExit(
+                        f"НЕ ПРОШЛО: пустая панель «{item['title']}»: {target['expr']}"
+                    )
+                print(f"OK: панель «{item['title']}» получает данные")
 
     import boto3
 

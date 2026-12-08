@@ -605,7 +605,7 @@ def health() -> dict:
                 {
                     "refId": "A",
                     "datasource": VM,
-                    "expr": "max by (command) (mag_run_duration_ms_sum / mag_run_duration_ms_count)",
+                    "expr": "max by (command) (mag_run_duration_ms_milliseconds)",
                     "legendFormat": "{{command}}",
                 }
             ],
