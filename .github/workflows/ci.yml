@@ -49,6 +49,9 @@ jobs:
         run: python -m pytest -q
       - name: CLI (дымовая)
         run: mag --version
+      # MAG проверяет свои границы из ADR-0001 (спецификация architecture-baseline).
+      - name: Архитектурный контроль MAG
+        run: mag arch check --repo .
 
   docs:
     runs-on: ubuntu-latest

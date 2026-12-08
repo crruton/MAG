@@ -1,0 +1,109 @@
+# Архитектурный baseline MAG (спецификация architecture-baseline).
+# Слои по ADR-0001 (порты и адаптеры): ядро работает с каноническими данными
+# и не знает об источниках, выгрузках и способах вывода.
+# edges — замороженный граф: меняется только командой «mag arch accept».
+version: 1
+language: python
+roots:
+- src
+new_edges: forbid
+elements:
+- name: core
+  paths:
+  - src/mag/__init__.py
+  - src/mag/provenance.py
+  - src/mag/schema.py
+  - src/mag/snapshot.py
+  - src/mag/cost.py
+  - src/mag/config.py
+  - src/mag/pseudonym.py
+  - src/mag/register.py
+  - src/mag/analysis.py
+- name: adapters
+  paths:
+  - src/mag/adapters/*
+- name: finops
+  paths:
+  - src/mag/finops/*
+- name: outputs
+  paths:
+  - src/mag/report.py
+  - src/mag/mart.py
+  - src/mag/mcp_server.py
+- name: observability
+  paths:
+  - src/mag/logs.py
+- name: arch
+  paths:
+  - src/mag/arch.py
+- name: entry
+  paths:
+  - src/mag/cli.py
+  - src/mag/__main__.py
+rules:
+- from: core
+  to: adapters
+  mode: forbid
+  adr: ADR-0001
+  why: ядро не знает об источниках
+- from: core
+  to: finops
+  mode: forbid
+  adr: ADR-0006
+  why: обмен с FinOps — порт поверх ядра
+- from: core
+  to: outputs
+  mode: forbid
+  adr: ADR-0002
+  why: расчёт не зависит от способа вывода
+- from: core
+  to: entry
+  mode: forbid
+  adr: ADR-0001
+  why: ядро не зависит от CLI
+- from: core
+  to: observability
+  mode: warn
+  adr: ADR-0005
+  why: логи — забота точек входа
+- from: adapters
+  to: finops
+  mode: forbid
+  adr: ADR-0001
+  why: адаптеры только пишут канонические данные
+- from: adapters
+  to: outputs
+  mode: forbid
+  adr: ADR-0001
+  why: адаптеры только пишут канонические данные
+- from: adapters
+  to: entry
+  mode: forbid
+  adr: ADR-0001
+  why: адаптеры не зависят от CLI
+- from: finops
+  to: adapters
+  mode: forbid
+  adr: ADR-0006
+  why: выгрузка читает снимок
+  а не источники: null
+- from: outputs
+  to: adapters
+  mode: forbid
+  adr: ADR-0001
+  why: вывод читает модель
+  а не источники: null
+- from: arch
+  to: core
+  mode: forbid
+  why: храповик независим от расчёта маржи
+edges:
+- adapters -> core
+- entry -> adapters
+- entry -> arch
+- entry -> core
+- entry -> finops
+- entry -> observability
+- entry -> outputs
+- finops -> core
+- outputs -> core
