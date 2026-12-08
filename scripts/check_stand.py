@@ -107,12 +107,12 @@ def main() -> int:
                 if target.get("datasource", {}).get("type") != "prometheus":
                     continue
                 query = urllib.parse.urlencode({"query": target["expr"]})
-                result = get(f"{VM}/api/v1/query?{query}")["data"]["result"]
-                if not result:
-                    raise SystemExit(
-                        f"НЕ ПРОШЛО: пустая панель «{item['title']}»: {target['expr']}"
-                    )
-                print(f"OK: панель «{item['title']}» получает данные")
+                # VictoriaMetrics не отдаёт точки моложе 30 с (search.latencyOffset): ждём.
+                wait(
+                    lambda q=query: get(f"{VM}/api/v1/query?{q}")["data"]["result"],
+                    f"панель «{item['title']}» получает данные",
+                    timeout=120,
+                )
 
     import boto3
 
