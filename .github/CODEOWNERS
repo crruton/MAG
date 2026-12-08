@@ -1,0 +1,5 @@
+# Правила, гейты и решения меняются только с ведома владельца (ADR-0003).
+*                   @crruton
+/.github/           @crruton
+/docs/adr/          @crruton
+/scripts/hooks/     @crruton
