@@ -5,3 +5,4 @@
 {"kind": "ci_minute", "key": "default", "rub": 4, "valid_from": "2026-01-01"}
 {"kind": "hour", "key": "default", "rub": 2190, "valid_from": "2026-01-01"}
 {"kind": "hour", "key": "qa", "rub": 1800, "valid_from": "2026-01-01"}
+{"kind": "fx", "key": "USD", "rub": 90, "valid_from": "2026-01-01"}

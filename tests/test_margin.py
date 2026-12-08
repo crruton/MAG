@@ -356,3 +356,63 @@ def test_html_has_no_external_requests(tmp_path):
     page = report.to_html(model)
     for needle in ("<script", "src=", "href=", "@import", "url("):
         assert needle not in page
+
+
+def test_provider_cost_converted_by_fx_and_reruns_from_run_rows(tmp_path):
+    from mag.adapters import multica
+
+    from .test_data import multica_cli
+
+    data = multica.read({"projects": {"mp": "p"}, "model": "m"}, None, cli=multica_cli())
+    prices = [
+        {"kind": "fx", "key": "USD", "rub": 90, "valid_from": "2026-01-01"},
+        {
+            "kind": "token",
+            "key": "m",
+            "token_type": "input",
+            "rub": 100,
+            "valid_from": "2026-01-01",
+        },
+        {
+            "kind": "token",
+            "key": "m",
+            "token_type": "output",
+            "rub": 1000,
+            "valid_from": "2026-01-01",
+        },
+    ]
+    model = build(tmp_path, {"project": [FP], "price": prices, **data})
+    task = model["tasks"][0]
+    # 2,5 USD × 90 + 0,4 млн × 100 + 0,05 млн × 1000 = 225 + 40 + 50
+    assert task["channels"]["tokens"].amount == Decimal(315)
+    assert task["runs"] == 2 and task["reruns"] == 1
+
+
+def test_missing_fx_rate_warns(tmp_path):
+    run = {
+        "id": "r",
+        "task_id": "t",
+        "started_at": "2026-12-01",
+        "model": "provider-priced",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cost_usd": 1,
+        "is_aggregate": True,
+    }
+    model = build(
+        tmp_path,
+        {
+            "project": [FP],
+            "task": [
+                {
+                    "id": "t",
+                    "project_id": "p",
+                    "title": "t",
+                    "status": "done",
+                    "created_at": "2026-12-01",
+                }
+            ],
+            "agent_run": [run],
+        },
+    )
+    assert any("курс «USD»" in w for w in model["warnings"])

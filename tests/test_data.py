@@ -131,52 +131,104 @@ def test_pseudonyms_are_stable_and_hide_names(tmp_path):
     assert Pseudonymizer(tmp_path)("иван петров ") == alias
 
 
-def test_multica_aggregated_usage():
-    responses = {
-        ("issue", "list"): [
-            {
-                "id": "I-1",
-                "title": "t",
-                "status": "done",
-                "created_at": "2026-12-01T10:00:00Z",
-                "completed_at": "2026-12-02T10:00:00Z",
-            }
-        ],
-        ("issue", "usage"): {"usage": [{"model": "m", "input_tokens": 100, "output_tokens": 10}]},
-        ("issue", "runs"): [{"id": "x"}, {"id": "y"}],
-        ("issue", "pull-requests"): [],
+# Ответы CLI в форме из исходного кода Multica (cmd_issue.go, daemon.go, github.go).
+ISSUE = {
+    "id": "uuid-1",
+    "identifier": "MAI-12",
+    "title": "Отчёт",
+    "status": "done",
+    "created_at": "2026-12-01T09:00:00Z",
+    "updated_at": "2026-12-03T18:00:00Z",
+}
+USAGE = {
+    "total_input_tokens": 1_000_000,
+    "total_output_tokens": 200_000,
+    "total_cache_read_tokens": 3_000_000,
+    "total_cache_write_tokens": 100_000,
+    "cost_usd_ticks": 25_000_000_000,
+    "uncosted_input_tokens": 400_000,
+    "uncosted_output_tokens": 50_000,
+    "uncosted_cache_read_tokens": 0,
+    "uncosted_cache_write_tokens": 0,
+    "task_count": 2,
+}
+RUNS = [
+    {
+        "id": "t2",
+        "agent_id": "a1",
+        "status": "completed",
+        "attempt": 1,
+        "created_at": "2026-12-02T10:00:00Z",
+        "started_at": "2026-12-02T10:00:05Z",
+    },
+    {
+        "id": "t1",
+        "agent_id": "a1",
+        "status": "failed",
+        "attempt": 1,
+        "created_at": "2026-12-01T10:00:00Z",
+        "started_at": "2026-12-01T10:00:05Z",
+    },
+]
+PRS = [
+    {
+        "id": "p",
+        "number": 7,
+        "html_url": "https://git/7",
+        "state": "merged",
+        "pr_created_at": "2026-12-02T12:00:00Z",
+        "merged_at": "2026-12-03T17:00:00Z",
     }
-    data = multica.read({"projects": {"mp": "p"}}, None, cli=lambda *args: responses[args[:2]])
-    run = data["agent_run"][0]
-    assert run["is_aggregate"] is True
-    assert run["input_tokens"] == 100
-    assert data["task"][0]["closed_at"] == "2026-12-02T10:00:00Z"
+]
 
 
-def test_multica_detailed_runs():
+def multica_cli(issues=(ISSUE,), usage=USAGE, runs=RUNS, prs=PRS):
     responses = {
-        ("issue", "list"): {
-            "issues": [{"id": "I-1", "title": "t", "status": "todo", "created_at": "2026-12-01"}]
-        },
-        ("issue", "usage"): [],
-        ("issue", "runs"): [
-            {
-                "id": "r1",
-                "started_at": "2026-12-01",
-                "model": "m",
-                "usage": {"input_tokens": 5, "output_tokens": 1},
-            },
-            {
-                "id": "r2",
-                "started_at": "2026-12-01",
-                "model": "m",
-                "is_rerun": True,
-                "usage": {"input_tokens": 6, "output_tokens": 2},
-            },
-        ],
-        ("issue", "pull-requests"): [{"number": 7, "url": "https://git/7"}],
+        ("issue", "list"): {"issues": list(issues)},
+        ("issue", "usage"): usage,
+        ("issue", "runs"): runs,
+        ("issue", "pull-requests"): prs,
     }
-    data = multica.read({"projects": {"mp": "p"}}, None, cli=lambda *a: responses[a[:2]])
-    assert [r["input_tokens"] for r in data["agent_run"]] == [5, 6]
-    assert data["agent_run"][1]["is_rerun"] is True
-    assert data["pull_request"][0]["task_id"] == "I-1"
+    return lambda *args: responses[args[:2]]
+
+
+def test_multica_real_format():
+    data = multica.read({"projects": {"mp": "p"}, "model": "m"}, None, cli=multica_cli())
+    task = data["task"][0]
+    assert task["id"] == "MAI-12" and task["closed_at"] == "2026-12-03T18:00:00Z"
+    rows = {r["id"]: r for r in data["agent_run"]}
+    provider = rows["MAI-12:provider-cost"]
+    assert provider["cost_usd"] == 2.5 and provider["input_tokens"] == 600_000
+    priced = rows["MAI-12:tokens"]
+    assert (priced["model"], priced["input_tokens"], priced["output_tokens"]) == (
+        "m",
+        400_000,
+        50_000,
+    )
+    assert rows["t1"]["is_rerun"] is False and rows["t2"]["is_rerun"] is True
+    pr = data["pull_request"][0]
+    assert pr["id"] == "p!7" and pr["task_id"] == "MAI-12" and pr["url"] == "https://git/7"
+
+
+def test_multica_without_provider_cost_prices_all_tokens_by_model():
+    usage = dict(USAGE, cost_usd_ticks=0)
+    data = multica.read({"projects": {"mp": "p"}, "model": "m"}, None, cli=multica_cli(usage=usage))
+    tokens = [r for r in data["agent_run"] if r["id"].endswith(":tokens")][0]
+    assert tokens["input_tokens"] == 1_000_000
+    assert not any("cost_usd" in r for r in data["agent_run"])
+
+
+def test_multica_paginates():
+    page = [dict(ISSUE, id=f"u{i}", identifier=f"MAI-{i}") for i in range(2)]
+    calls = []
+
+    def cli(*args):
+        calls.append(args)
+        if args[:2] == ("issue", "list"):
+            offset = int(args[args.index("--offset") + 1])
+            return {"issues": page if offset == 0 else []}
+        return multica_cli()(*args)
+
+    data = multica.read({"projects": {"mp": "p"}, "page_size": 2}, None, cli=cli)
+    assert len(data["task"]) == 2
+    assert sum(1 for c in calls if c[:2] == ("issue", "list")) == 2
