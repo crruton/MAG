@@ -160,7 +160,8 @@ def build(snapshot: Snapshot, settings: dict, drifts: list[dict]) -> dict:
                 "channels": channels,
                 "total": value,
                 "runs": stats["runs"],
-                "reruns": None if stats["aggregate"] else stats["reruns"],
+                # Перезапуски считаются по записям запусков; если их нет — «нет данных».
+                "reruns": stats["reruns"] if stats["runs"] else None,
                 "aggregate": stats["aggregate"],
                 "pull_requests": [
                     pr.get("url") or pr["id"]

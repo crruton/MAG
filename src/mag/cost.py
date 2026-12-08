@@ -13,7 +13,7 @@ from decimal import Decimal
 from mag.provenance import ASSUMED, MEASURED, Value, dec
 from mag.schema import parse_datetime
 
-DEFAULT_LABEL = {"token": MEASURED, "ci_minute": ASSUMED, "hour": ASSUMED}
+DEFAULT_LABEL = {"token": MEASURED, "ci_minute": ASSUMED, "hour": ASSUMED, "fx": MEASURED}
 MILLION = Decimal(1_000_000)
 TOKEN_FIELDS = {
     "input": "input_tokens",
@@ -56,6 +56,13 @@ class PriceBook:
 
     def token_cost(self, run: dict) -> Value:
         on = as_date(run.get("started_at"))
+        if run.get("cost_usd") is not None:
+            # Цена, которую посчитал сам провайдер (Multica: cost_usd_ticks), — в рубли по курсу.
+            rate = self.lookup("fx", "USD", on)
+            if rate is None:
+                self.missing[("fx", "USD")] += 1
+                return Value.missing()
+            return rate.scale(dec(run["cost_usd"]))
         model = str(run.get("model") or "unknown")
         result = Value(Decimal(0), MEASURED)
         for token_type, field in TOKEN_FIELDS.items():
@@ -91,7 +98,7 @@ class PriceBook:
         return price.scale(dec(worklog.get("hours")))
 
     def warnings(self) -> list[str]:
-        names = {"token": "модель", "ci_minute": "минута CI", "hour": "роль"}
+        names = {"token": "модель", "ci_minute": "минута CI", "hour": "роль", "fx": "курс"}
         return [
             f"Нет цены: {names[kind]} «{key}» — {count} записей не включены в сумму"
             for (kind, key), count in sorted(self.missing.items())

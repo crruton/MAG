@@ -4,6 +4,7 @@
 #   multica:
 #     type: multica
 #     projects: {"<id проекта в Multica>": alpha}
+#     model: claude-sonnet-4-5      # модель для токенов без цены провайдера
 #   ci:
 #     type: ci_postgres
 #     dsn_env: MAG_CI_DSN

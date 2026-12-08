@@ -30,6 +30,23 @@ of each record.
 - **THEN** отчёт выводит предупреждение с именем модели и числом запусков
 - **AND** эти токены не включаются в сумму молча
 
+### Requirement: Цена от провайдера
+
+When an `agent_run` carries `cost_usd` (the provider's own price), the system
+SHALL convert it to rubles with the `fx` price for `USD` valid on the run date
+and label it `измерено`. Without an `fx` price the system MUST warn and MUST
+NOT count the run as zero.
+
+#### Scenario: Стоимость, посчитанная провайдером
+
+- **WHEN** запуск несёт `cost_usd: 2.5`, а курс USD — 90 ₽
+- **THEN** стоимость токенов запуска — 225 ₽ с меткой «измерено»
+
+#### Scenario: Нет курса
+
+- **WHEN** у запуска есть `cost_usd`, а курса USD в ценах нет
+- **THEN** отчёт выводит предупреждение «Нет цены: курс «USD»»
+
 ### Requirement: Себестоимость часа по ролям
 
 The system SHALL price a worklog hour by `price` with `kind: hour` and `key`
