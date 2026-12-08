@@ -232,3 +232,17 @@ def test_multica_paginates():
     data = multica.read({"projects": {"mp": "p"}, "page_size": 2}, None, cli=cli)
     assert len(data["task"]) == 2
     assert sum(1 for c in calls if c[:2] == ("issue", "list")) == 2
+
+
+def test_multica_unreported_runs_are_flagged(tmp_path):
+    from mag import analysis
+    from mag.snapshot import load_snapshot
+
+    from .conftest import make_snapshot
+
+    usage = dict(USAGE, unreported_task_count=1)
+    data = multica.read({"projects": {"mp": "p"}, "model": "m"}, None, cli=multica_cli(usage=usage))
+    project = {"id": "p", "name": "P", "contract": "tm", "currency": "RUB", "cost_center": "C"}
+    snap = load_snapshot(make_snapshot(tmp_path, {"project": [project], **data}))
+    model = analysis.build(snap, {"drift": {}}, [])
+    assert any("MAI-12: 1 запусков без данных" in w for w in model["warnings"])
