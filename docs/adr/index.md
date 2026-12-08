@@ -8,8 +8,8 @@
 | ID | Статус | Суть | Applies To |
 |---|---|---|---|
 | [ADR-0001](0001-porty-adaptery-kanonicheskiy-format.md) | APPROVED | Ядро работает только с открытым каноническим форматом; источники подключаются адаптерами только на чтение | `src/mag/**`, `examples/**` |
-| [ADR-0002](0002-python-cli-snapshot-report.md) | APPROVED, частично заменяется ADR-0004 | Python CLI, модель snapshot → report, отчёт одним HTML без сети | `src/mag/**`, `pyproject.toml` |
+| [ADR-0002](0002-python-cli-snapshot-report.md) | APPROVED, частично заменён ADR-0004 | Python CLI, модель snapshot → report, отчёт одним HTML без сети | `src/mag/**`, `pyproject.toml` |
 | [ADR-0003](0003-vetki-i-ci-geyty.md) | APPROVED | Ветки `dev` и `prod`, единая обязательная проверка `gate`, защита веток | `.github/**`, `scripts/**` |
-| [ADR-0004](0004-vitrina-postgres-i-grafana.md) | PROPOSED | Витрина PostgreSQL, `mag publish`, дашборды и оповещения Grafana как код; заменяет часть ADR-0002 | `src/mag/**`, `deploy/**`, `dashboards/**` |
-| [ADR-0005](0005-logirovanie-i-monitoring.md) | PROPOSED | JSON-логи с маскированием, журнал запусков в витрине, оповещения о тишине, необязательный OTLP | `src/mag/**`, `deploy/**`, `dashboards/**` |
-| [ADR-0006](0006-konnektory-finops-focus.md) | PROPOSED | Обмен с FinOps через стандарт FOCUS: экспорт затрат и unit-метрик, импорт счетов и финансов, центры затрат | `src/mag/finops/**`, `src/mag/adapters/**`, `examples/**` |
+| [ADR-0004](0004-vitrina-postgres-i-grafana.md) | APPROVED | Витрина PostgreSQL, `mag publish`, дашборды и оповещения Grafana как код; заменяет часть ADR-0002 | `src/mag/**`, `deploy/**`, `dashboards/**` |
+| [ADR-0005](0005-logirovanie-i-monitoring.md) | APPROVED | JSON-логи с маскированием, журнал запусков в витрине, оповещения о тишине, необязательный OTLP | `src/mag/**`, `deploy/**`, `dashboards/**` |
+| [ADR-0006](0006-konnektory-finops-focus.md) | APPROVED | Обмен с FinOps через стандарт FOCUS: экспорт затрат и unit-метрик, импорт счетов и финансов, центры затрат | `src/mag/finops/**`, `src/mag/adapters/**`, `examples/**` |

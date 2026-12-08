@@ -1,0 +1,41 @@
+drifts:
+  - id: D-1
+    project_id: alpha
+    kind: hack
+    hack_class: H1
+    title: «Временная» общая БД — прямое чтение БД платежей
+    owner: architect
+    opened_at: 2026-10-08
+    expires_at: 2026-11-30
+    status: open
+    interest_rub_month: 85800
+    principal_rub: 87600
+    level: L2
+    nature: данные
+    breadth: 3
+    exposure: 4
+    irreversibility: 3
+  - id: D-2
+    project_id: alpha
+    kind: drift
+    title: Агенты дублируют модуль отчётов вместо переиспользования
+    owner: tech-lead
+    opened_at: 2026-11-24
+    status: open
+    interest_rub_month: 40000
+    principal_rub: 120000
+    task_ids: [ALPHA-42, ALPHA-48, ALPHA-45]
+    level: L3
+    nature: структура
+  - id: D-3
+    project_id: beta
+    kind: hack
+    hack_class: H5
+    title: Вечный флаг старого импорта
+    owner: tech-lead
+    opened_at: 2026-11-01
+    expires_at: 2027-01-31
+    status: accepted
+    adr: ADR-0007
+    interest_rub_month: 15000
+    principal_rub: 30000

@@ -1,6 +1,6 @@
 # 0005. Логирование и мониторинг самого MAG
 
-- **Статус:** PROPOSED
+- **Статус:** APPROVED (08.12.2026)
 - **Дата:** 2026-12-08
 - **Applies To:** `src/mag/**`, `deploy/**`, `dashboards/**`
 - **Reconsider When:** MAG становится постоянно работающим сервисом, а не
@@ -63,3 +63,21 @@
 - Устаревшие данные видны на дашборде и вызывают оповещение.
 - Без OTLP всё работает: логи в файлах, здоровье — в витрине.
 - Пороги оповещений — гипотезы, калибруются в пилоте (E13.6).
+
+## Уточнение 08.12.2026: стек
+
+Владелец назвал стек: Loki, Prometheus, VictoriaMetrics. Стенд
+`deploy/docker-compose.yml`:
+
+| Компонент | Роль |
+|---|---|
+| OpenTelemetry Collector | Принимает OTLP от MAG; логи — в Loki, метрики — remote write в VictoriaMetrics |
+| Loki | Логи запусков MAG |
+| VictoriaMetrics | Метрики запусков; совместим с Prometheus (запросы PromQL, remote write) |
+| PostgreSQL | Витрина и журнал запусков (ADR-0004) |
+| Grafana | Дашборды и оповещения; источники PostgreSQL, Loki, VictoriaMetrics (тип Prometheus) |
+| SeaweedFS | S3-совместимое хранилище выгрузок FOCUS |
+
+Отдельный сервер Prometheus в стенд не входит: VictoriaMetrics принимает тот
+же протокол и запросы. Если в компании уже есть Prometheus, коллектор
+перенастраивается на его remote write без изменения MAG.

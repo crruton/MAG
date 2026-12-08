@@ -9,10 +9,14 @@ description = "My Architecture Guide: сколько маржи проекта �
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["PyYAML>=6"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
+publish = ["psycopg[binary]>=3.2"]
+otel = ["opentelemetry-sdk>=1.27", "opentelemetry-exporter-otlp-proto-http>=1.27"]
+parquet = ["pyarrow>=17"]
+s3 = ["boto3>=1.34"]
 
 [project.scripts]
 mag = "mag.cli:main"
@@ -34,3 +38,5 @@ ignore = ["S603", "S607"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
+"scripts/make_example.py" = ["S311"]  # синтетические данные, не криптография
+"src/mag/mart.py" = ["E501"]  # DDL витрины читается целиком

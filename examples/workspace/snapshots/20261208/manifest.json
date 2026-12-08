@@ -1,0 +1,34 @@
+{
+  "snapshot_date": "20261208",
+  "schema_version": 1,
+  "captured_at": "2026-12-08T06:00:00+00:00",
+  "sources": {
+    "manual": {
+      "status": "ok",
+      "type": "manual",
+      "records": 0,
+      "reason": ""
+    },
+    "multica": {
+      "status": "ok",
+      "type": "multica",
+      "records": 0,
+      "reason": ""
+    },
+    "ci": {
+      "status": "ok",
+      "type": "ci_postgres",
+      "records": 0,
+      "reason": ""
+    }
+  },
+  "counts": {
+    "task": 81,
+    "agent_run": 153,
+    "ci_job": 363,
+    "worklog": 158,
+    "pull_request": 81,
+    "project": 2,
+    "price": 7
+  }
+}

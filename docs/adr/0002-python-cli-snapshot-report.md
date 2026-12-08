@@ -1,7 +1,7 @@
 # 0002. Python CLI и модель snapshot → report
 
 - **Статус:** APPROVED (08.12.2026); тезисы «живых данных нет» и «отчёт только
-  HTML и Markdown» заменяются ADR-0004 после его утверждения
+  HTML и Markdown» заменены ADR-0004
 - **Дата:** 2026-12-08
 - **Applies To:** `src/mag/**`, `pyproject.toml`
 - **Reconsider When:** отчёт нужен нескольким людям одновременно с живыми
