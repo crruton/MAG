@@ -81,3 +81,13 @@
 Отдельный сервер Prometheus в стенд не входит: VictoriaMetrics принимает тот
 же протокол и запросы. Если в компании уже есть Prometheus, коллектор
 перенастраивается на его remote write без изменения MAG.
+
+## Уточнение 08.12.2026: OTLP без SDK
+
+Первый прогон стенда показал: в OpenTelemetry SDK 1.46 `LoggingHandler`
+убран из `opentelemetry.sdk._logs`, и экспорт логов молча не включался. MAG
+отправляет логи и метрики запуска сам — POST JSON по протоколу OTLP/HTTP на
+`$OTEL_EXPORTER_OTLP_ENDPOINT/v1/logs` и `/v1/metrics`. Протокол стабилен,
+зависимостей нет, группа `mag[otel]` удалена. Метрики: `mag_runs` (счётчик),
+`mag_run_duration_ms`, `mag_run_records`. Сбой отправки — предупреждение в
+stderr, команда не падает.

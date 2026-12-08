@@ -2,7 +2,7 @@
 
 JSON-строки в stderr и в workspace/logs/mag-<дата>.jsonl. Секреты маскируются.
 Журнал запусков — workspace/logs/runs.jsonl, его загружает в витрину ``mag publish``.
-Экспорт по OTLP включается переменной OTEL_EXPORTER_OTLP_ENDPOINT и группой mag[otel].
+Экспорт по OTLP/HTTP (JSON) включается переменной OTEL_EXPORTER_OTLP_ENDPOINT.
 """
 
 from __future__ import annotations
@@ -74,50 +74,150 @@ class _ContextFilter(logging.Filter):
         return True
 
 
-def _otel_handler() -> logging.Handler | None:
-    if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
-        return None
-    try:
-        from opentelemetry._logs import set_logger_provider
-        from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
-        from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
-        from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
-        from opentelemetry.sdk.resources import Resource
-    except ImportError:
-        logging.getLogger(LOGGER).warning(
-            "OTEL_EXPORTER_OTLP_ENDPOINT задан, но группа mag[otel] не установлена"
+class OtlpBuffer(logging.Handler):
+    """Копит записи лога запуска и отправляет их по OTLP/HTTP (JSON) в конце.
+
+    Без SDK OpenTelemetry: протокол OTLP стабилен, а пути импорта SDK меняются
+    между версиями (в 1.46 LoggingHandler ушёл из SDK). Адрес — переменная
+    OTEL_EXPORTER_OTLP_ENDPOINT, как у стандартных экспортёров.
+    """
+
+    def __init__(self, endpoint: str):
+        super().__init__()
+        self.endpoint = endpoint.rstrip("/")
+        self.records: list[dict] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        attrs = {name: getattr(record, name, None) for name in FIELDS}
+        if attrs.get("error"):
+            attrs["error"] = mask(str(attrs["error"]))
+        self.records.append(
+            {
+                "timeUnixNano": str(int(record.created * 1e9)),
+                "severityNumber": _SEVERITY.get(record.levelname, 9),
+                "severityText": record.levelname,
+                "body": {"stringValue": mask(record.getMessage())},
+                "attributes": _attrs({k: v for k, v in attrs.items() if v is not None}),
+            }
         )
-        return None
-    provider = LoggerProvider(resource=Resource.create({"service.name": "mag"}))
-    provider.add_log_record_processor(BatchLogRecordProcessor(OTLPLogExporter()))
-    set_logger_provider(provider)
-    handler = LoggingHandler(logger_provider=provider)
-    handler._mag_provider = provider  # для принудительной отправки при выходе
-    return handler
 
 
-def emit_metrics(run: dict) -> None:
-    """Метрики запуска по OTLP (VictoriaMetrics через коллектор). Без переменной — ничего."""
-    if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
-        return
-    try:
-        from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
-        from opentelemetry.sdk.metrics import MeterProvider
-        from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
-        from opentelemetry.sdk.resources import Resource
-    except ImportError:
-        return
-    reader = PeriodicExportingMetricReader(OTLPMetricExporter(), export_interval_millis=60_000)
-    provider = MeterProvider(
-        resource=Resource.create({"service.name": "mag"}), metric_readers=[reader]
+_SEVERITY = {"DEBUG": 5, "INFO": 9, "WARNING": 13, "ERROR": 17, "CRITICAL": 21}
+_RESOURCE = {"attributes": [{"key": "service.name", "value": {"stringValue": "mag"}}]}
+
+
+def _attrs(values: dict) -> list[dict]:
+    out = []
+    for key, value in values.items():
+        if isinstance(value, bool):
+            wrapped = {"boolValue": value}
+        elif isinstance(value, int):
+            wrapped = {"intValue": str(value)}
+        elif isinstance(value, float):
+            wrapped = {"doubleValue": value}
+        else:
+            wrapped = {"stringValue": str(value)}
+        out.append({"key": key, "value": wrapped})
+    return out
+
+
+def _post(url: str, payload: dict) -> None:
+    import urllib.request
+
+    request = urllib.request.Request(  # noqa: S310 — адрес задаёт владелец стенда
+        url,
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
     )
-    meter = provider.get_meter("mag")
-    attrs = {"command": run["command"], "result": run["result"]}
-    meter.create_counter("mag_runs", description="Запуски MAG").add(1, attrs)
-    meter.create_histogram("mag_run_duration_ms", unit="ms").record(run["duration_ms"], attrs)
-    meter.create_counter("mag_records").add(run.get("records") or 0, attrs)
-    provider.force_flush()
-    provider.shutdown()
+    with urllib.request.urlopen(request, timeout=5) as response:  # noqa: S310
+        response.read()
+
+
+def export_otlp(buffer: OtlpBuffer, run: dict) -> None:
+    """Логи и метрики запуска — в коллектор. Сбой отправки не роняет команду."""
+    now = str(int(time.time() * 1e9))
+    started = str(int(datetime.fromisoformat(run["started_at"]).timestamp() * 1e9))
+    point = _attrs({"command": run["command"], "result": run["result"]})
+    metrics = {
+        "resourceMetrics": [
+            {
+                "resource": _RESOURCE,
+                "scopeMetrics": [
+                    {
+                        "scope": {"name": "mag"},
+                        "metrics": [
+                            {
+                                "name": "mag_runs",
+                                "description": "Запуски MAG",
+                                "sum": {
+                                    "aggregationTemporality": 2,
+                                    "isMonotonic": True,
+                                    "dataPoints": [
+                                        {
+                                            "asInt": "1",
+                                            "startTimeUnixNano": started,
+                                            "timeUnixNano": now,
+                                            "attributes": point,
+                                        }
+                                    ],
+                                },
+                            },
+                            {
+                                "name": "mag_run_duration_ms",
+                                "unit": "ms",
+                                "gauge": {
+                                    "dataPoints": [
+                                        {
+                                            "asDouble": float(run["duration_ms"]),
+                                            "timeUnixNano": now,
+                                            "attributes": point,
+                                        }
+                                    ]
+                                },
+                            },
+                            {
+                                "name": "mag_run_records",
+                                "gauge": {
+                                    "dataPoints": [
+                                        {
+                                            "asInt": str(run.get("records") or 0),
+                                            "timeUnixNano": now,
+                                            "attributes": point,
+                                        }
+                                    ]
+                                },
+                            },
+                        ],
+                    }
+                ],
+            }
+        ]
+    }
+    logs_payload = {
+        "resourceLogs": [
+            {
+                "resource": _RESOURCE,
+                "scopeLogs": [{"scope": {"name": "mag"}, "logRecords": buffer.records}],
+            }
+        ]
+    }
+    for path, payload in (("/v1/logs", logs_payload), ("/v1/metrics", metrics)):
+        try:
+            _post(buffer.endpoint + path, payload)
+        except Exception as exc:  # noqa: BLE001
+            print(
+                json.dumps(
+                    {
+                        "level": "warning",
+                        "event": "otlp_failed",
+                        "path": path,
+                        "error": mask(str(exc)),
+                    },
+                    ensure_ascii=False,
+                ),
+                file=sys.stderr,
+            )
 
 
 class Run:
@@ -132,6 +232,7 @@ class Run:
         self.sources: dict[str, dict] = {}
         self.records = 0
         self.log = logging.getLogger(LOGGER)
+        self.otlp: OtlpBuffer | None = None
 
     def source(
         self,
@@ -176,7 +277,8 @@ class Run:
                 "error": entry["error"],
             },
         )
-        emit_metrics(entry)
+        if self.otlp is not None:
+            export_otlp(self.otlp, entry)
         return entry
 
 
@@ -194,12 +296,13 @@ def configure(command: str, logs_dir: Path | None, verbose: bool = False):
         logs_dir.mkdir(parents=True, exist_ok=True)
         day = run.started_at.strftime("%Y%m%d")
         handlers.append(logging.FileHandler(logs_dir / f"mag-{day}.jsonl", encoding="utf-8"))
-    otel = _otel_handler()
-    if otel:
-        handlers.append(otel)
+    endpoint = os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT")
+    if endpoint:
+        run.otlp = OtlpBuffer(endpoint)
+        handlers.append(run.otlp)
     context = _ContextFilter(run.run_id, command)
     for handler in handlers:
-        if handler is not otel:
+        if handler is not run.otlp:
             handler.setFormatter(JsonFormatter())
         handler.addFilter(context)
         logger.addHandler(handler)
@@ -208,9 +311,6 @@ def configure(command: str, logs_dir: Path | None, verbose: bool = False):
     finally:
         for handler in handlers:
             handler.flush()
-            provider = getattr(handler, "_mag_provider", None)
-            if provider is not None:
-                provider.shutdown()
             logger.removeHandler(handler)
             handler.close()
 

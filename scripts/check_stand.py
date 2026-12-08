@@ -74,9 +74,19 @@ def main() -> int:
             raise SystemExit("НЕ ПРОШЛО: правила с ошибкой вычисления:\n" + "\n".join(broken))
         return found
 
-    found = wait(evaluated, "правила вычислены без ошибок", timeout=240)
-    for r in found:
-        print(f"  {r['name']}: {r.get('state')}")
+    wait(evaluated, "правила вычислены без ошибок", timeout=240)
+
+    # На примере обязаны сработать: хак D-1 дороже исправления и просрочен, MLR alpha 6,3%.
+    must_fire = {"Хак дороже исправления", "Просроченное исключение", "MLR проекта выше порога"}
+
+    def fired():
+        found = evaluated() or []
+        states = {r["name"]: r.get("state") for r in found}
+        return states if all(states.get(name) == "firing" for name in must_fire) else None
+
+    states = wait(fired, "деловые оповещения сработали на примере", timeout=240)
+    for name, state in sorted(states.items()):
+        print(f"  {name}: {state}")
 
     query = urllib.parse.urlencode({"query": '{service_name="mag"}', "limit": 5})
     wait(
