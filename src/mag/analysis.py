@@ -16,6 +16,9 @@ from mag.provenance import ASSUMED, ESTIMATED, MEASURED, NO_DATA, Value, dec, to
 from mag.snapshot import Snapshot
 
 CHANNELS = ("tokens", "ci", "people", "infra")
+FAILED = {"failed", "error", "cancelled", "timeout"}
+OPEN_EXCLUDED = {"done", "cancelled"}
+ETC_METHODS = ("manual", "run_rate", "tasks")
 # Какой канал затрат пропадает, если источник этого типа недоступен.
 SOURCE_CHANNEL = {"multica": "tokens", "ci_postgres": "ci", "manual": "people"}
 
@@ -70,6 +73,9 @@ def build(snapshot: Snapshot, settings: dict, drifts: list[dict]) -> dict:
     task_runs: dict[str, dict] = defaultdict(lambda: {"runs": 0, "reruns": 0, "aggregate": False})
     project_cost: dict[str, dict[str, list[Value]]] = defaultdict(lambda: defaultdict(list))
     project_of_task = {tid: t["project_id"] for tid, t in tasks.items()}
+    # Затраты с датой — для темпа затрат (ETC по темпу).
+    dated: dict[str, list[tuple[date, Value]]] = defaultdict(list)
+    failed_cost: dict[str, list[Value]] = defaultdict(list)
 
     for run in data.get("agent_run", []):
         value = prices.token_cost(run)
@@ -81,8 +87,13 @@ def build(snapshot: Snapshot, settings: dict, drifts: list[dict]) -> dict:
         else:
             stats["runs"] += 1
             stats["reruns"] += 1 if run.get("is_rerun") else 0
+            if str(run.get("status") or "").lower() in FAILED:
+                stats["failed"] = stats.get("failed", 0) + 1
+                if value.known and value.amount:
+                    failed_cost[tid].append(value)
         if tid in project_of_task:
             project_cost[project_of_task[tid]]["tokens"].append(value)
+            dated[project_of_task[tid]].append((as_date(run.get("started_at")), value))
 
     ci_lines = defaultdict(list)
     known_projects = {p["id"] for p in data.get("project", [])}
@@ -102,6 +113,7 @@ def build(snapshot: Snapshot, settings: dict, drifts: list[dict]) -> dict:
             ci_lines[line["project_id"]].append(Value(dec(line["rub"]), MEASURED))
         else:
             project_cost[line["project_id"]]["infra"].append(Value(dec(line["rub"]), MEASURED))
+        dated[line["project_id"]].append((as_date(line["date"]), Value(dec(line["rub"]), MEASURED)))
 
     ci_minutes: dict[str, Decimal] = defaultdict(Decimal)
     task_minutes: dict[str, Decimal] = defaultdict(Decimal)
@@ -114,6 +126,7 @@ def build(snapshot: Snapshot, settings: dict, drifts: list[dict]) -> dict:
         if job["project_id"] not in ci_lines:
             value = prices.ci_cost(job)
             project_cost[job["project_id"]]["ci"].append(value)
+            dated[job["project_id"]].append((as_date(job.get("started_at")), value))
             if tid:
                 task_cost[tid]["ci"].append(value)
     for project_id, lines in ci_lines.items():
@@ -129,6 +142,7 @@ def build(snapshot: Snapshot, settings: dict, drifts: list[dict]) -> dict:
     for log in data.get("worklog", []):
         value = prices.hour_cost(log)
         project_cost[log["project_id"]]["people"].append(value)
+        dated[log["project_id"]].append((as_date(log.get("date")), value))
         if log.get("task_id"):
             task_cost[log["task_id"]]["people"].append(value)
         bucket = "non_billable" if log.get("billable") is False else "billable"
@@ -153,6 +167,7 @@ def build(snapshot: Snapshot, settings: dict, drifts: list[dict]) -> dict:
         value = total(list(channels.values()))
         task_total[tid] = value
         stats = task_runs[tid]
+        waste = _waste(stats, failed_cost.get(tid, []), channels["tokens"])
         task_rows.append(
             {
                 "id": tid,
@@ -169,6 +184,8 @@ def build(snapshot: Snapshot, settings: dict, drifts: list[dict]) -> dict:
                 # Перезапуски считаются по записям запусков; если их нет — «нет данных».
                 "reruns": stats["reruns"] if stats["runs"] else None,
                 "aggregate": stats["aggregate"],
+                "failed_runs": stats.get("failed", 0),
+                "waste": waste,
                 "pull_requests": [
                     pr.get("url") or pr["id"]
                     for pr in data.get("pull_request", [])
@@ -195,9 +212,19 @@ def build(snapshot: Snapshot, settings: dict, drifts: list[dict]) -> dict:
         interest = total([e["interest"] for e in open_entries], ASSUMED)
         drift_task_ids = {t for e in open_entries for t in e["task_ids"]}
         drift_cost = total([task_total[t] for t in drift_task_ids if t in task_total])
+        project_tasks = [t for t in task_rows if t["project_id"] == pid]
+        runs_total = sum(t["runs"] for t in project_tasks)
+        failed_total = sum(t["failed_runs"] for t in project_tasks)
         row = {
             "id": pid,
             "name": project.get("name"),
+            "waste": total([t["waste"] for t in project_tasks]),
+            "failed_runs": failed_total,
+            "failed_share": (
+                Value(Decimal(failed_total) / Decimal(runs_total), MEASURED)
+                if runs_total
+                else Value.missing()
+            ),
             "contract": project["contract"],
             "cost_center": project.get("cost_center") or "unassigned",
             "costs": costs,
@@ -215,16 +242,31 @@ def build(snapshot: Snapshot, settings: dict, drifts: list[dict]) -> dict:
                 if project.get("etc_rub") is not None
                 else None
             )
-            eac = actual + etc if etc else Value.missing()
+            forecast = _forecast(
+                project,
+                project_tasks,
+                dated[pid],
+                report_date,
+                int(drift_cfg.get("forecast_weeks", 4)),
+            )
+            forecast["manual"] = etc or Value.missing()
+            method = project.get("etc_method") or ("manual" if etc else "run_rate")
+            chosen = forecast[method]
+            eac = actual + chosen if chosen.known else Value.missing()
             margin = (price - eac) if price else Value.missing()
             months = _contract_months(project)
             monthly = price.scale(Decimal(1) / months) if price and months else Value.missing()
+
             row.update(
                 revenue=price or Value.missing(),
-                etc=etc or Value.missing(),
+                etc=chosen,
+                etc_method=method,
+                etc_options=forecast,
                 eac=eac,
                 margin=margin,
                 margin_pct=margin.ratio(price) if price else Value.missing(),
+                margin_x1_2=_what_if(price, actual, chosen, "1.2"),
+                margin_x1_5=_what_if(price, actual, chosen, "1.5"),
                 monthly_revenue=monthly,
                 write_off_risk=Value.missing(),
                 pass_through=Value.missing(),
@@ -259,6 +301,10 @@ def build(snapshot: Snapshot, settings: dict, drifts: list[dict]) -> dict:
             row.update(
                 revenue=revenue,
                 etc=Value.missing(),
+                etc_method=None,
+                etc_options={m: Value.missing() for m in ETC_METHODS},
+                margin_x1_2=Value.missing(),
+                margin_x1_5=Value.missing(),
                 eac=Value.missing(),
                 margin=margin,
                 margin_pct=margin.ratio(revenue),
@@ -272,6 +318,13 @@ def build(snapshot: Snapshot, settings: dict, drifts: list[dict]) -> dict:
         )
         if open_entries and not row["monthly_revenue"].known:
             row["mlr"] = Value.missing()
+        target = project.get("target_margin")
+        row["target_margin"] = dec(target) if target is not None else None
+        row["below_target"] = bool(
+            target is not None
+            and row["margin_pct"].known
+            and row["margin_pct"].amount < dec(target)
+        )
         row["drift"] = _drift(pid, task_rows, data, report_date, drift_cfg)
         projects_out.append(row)
 
@@ -290,6 +343,50 @@ def build(snapshot: Snapshot, settings: dict, drifts: list[dict]) -> dict:
         "totals": totals,
         "settings": drift_cfg,
     }
+
+
+def _what_if(price: Value | None, actual: Value, etc: Value, factor: str) -> Value:
+    """Маржа, если оставшиеся затраты вырастут в factor раз (слайд 9)."""
+    if not price or not etc.known:
+        return Value.missing()
+    return price - (actual + etc.scale(Decimal(factor)))
+
+
+def _waste(stats: dict, failed: list[Value], tokens: Value) -> Value:
+    """Потери на неудачных запусках задачи (спецификация agent-waste)."""
+    if failed:
+        return total(failed)
+    if stats.get("failed") and stats["runs"] and tokens.known:
+        share = Decimal(stats["failed"]) / Decimal(stats["runs"])
+        return Value(tokens.amount * share, weakest(tokens.label, ESTIMATED))
+    return Value(Decimal(0), MEASURED)
+
+
+def _forecast(
+    project: dict, tasks: list[dict], dated: list, report_date: date, weeks: int
+) -> dict[str, Value]:
+    """ETC по темпу затрат и по открытым задачам (спецификация margin-forecast)."""
+    start = report_date - timedelta(weeks=weeks)
+    window = [(d, v) for d, v in dated if d and start < d <= report_date and v.known]
+    run_rate = Value.missing()
+    ends = as_date(project.get("ends_at"))
+    if window and ends:
+        # Окно — полные weeks недель; короче только если договор начался внутри окна.
+        began = as_date(project.get("started_at"))
+        span_start = max(start, began - timedelta(days=1)) if began else start
+        span_days = max((report_date - span_start).days, 7)
+        spent = total([v for _, v in window])
+        weekly = spent.scale(Decimal(7) / Decimal(span_days))
+        remaining_weeks = Decimal(max((ends - report_date).days, 0)) / Decimal(7)
+        run_rate = Value(weekly.amount * remaining_weeks, weakest(weekly.label, ESTIMATED))
+    closed = [
+        t["total"].amount
+        for t in tasks
+        if t["closed"] and start < t["closed"] <= report_date and t["total"].known
+    ]
+    open_count = sum(1 for t in tasks if str(t.get("status") or "").lower() not in OPEN_EXCLUDED)
+    by_tasks = Value(percentile(closed, 0.5) * open_count, ESTIMATED) if closed else Value.missing()
+    return {"run_rate": run_rate, "tasks": by_tasks}
 
 
 def _window_stats(tasks: list[dict], prs: list[dict], jobs: list[dict], start: date, end: date):

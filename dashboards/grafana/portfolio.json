@@ -206,7 +206,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select d.name as \"Проект\", m.contract as \"Договор\", m.revenue as \"Выручка\", m.revenue_label as \"Метка выручки\", m.cost_actual as \"Затраты поставки\", m.margin as \"Маржа\", m.margin_pct as \"Маржа, доля\", m.margin_label as \"Метка маржи\", m.drift_cost as \"Затраты на дрейф\", m.mlr as \"MLR\", m.mlr_label as \"Метка MLR\", d.cost_center as \"Центр затрат\" from mag.fact_project_margin m join mag.dim_project d using (snapshot_date, project_id) where m.snapshot_date = '${snapshot}'::date order by m.margin"
+          "rawSql": "select d.name as \"Проект\", m.contract as \"Договор\", m.revenue as \"Выручка\", m.revenue_label as \"Метка выручки\", m.cost_actual as \"Затраты поставки\", m.margin as \"Маржа\", m.margin_pct as \"Маржа, доля\", m.margin_label as \"Метка маржи\", m.drift_cost as \"Затраты на дрейф\", m.mlr as \"MLR\", m.mlr_label as \"Метка MLR\", m.target_margin as \"Целевая маржа\", m.below_target as \"Ниже цели\", m.margin_x1_5 as \"Маржа при остатке ×1,5\", m.waste as \"Потери на неудачных запусках\", d.cost_center as \"Центр затрат\" from mag.fact_project_margin m join mag.dim_project d using (snapshot_date, project_id) where m.snapshot_date = '${snapshot}'::date order by m.margin"
         }
       ],
       "fieldConfig": {

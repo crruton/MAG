@@ -32,11 +32,17 @@ ENTITIES: dict[str, Entity] = {
             "ends_at",
             "cost_center",
             "label",
+            "etc_method",
+            "target_margin",
         ),
-        numbers=frozenset({"price", "etc_rub", "client_rate_per_hour"}),
+        numbers=frozenset({"price", "etc_rub", "client_rate_per_hour", "target_margin"}),
         bools=frozenset({"pass_through_agent_costs"}),
         datetimes=frozenset({"started_at", "ends_at"}),
-        enums={"contract": ("fixed_price", "tm"), "label": LABELS},
+        enums={
+            "contract": ("fixed_price", "tm"),
+            "label": LABELS,
+            "etc_method": ("manual", "run_rate", "tasks"),
+        },
     ),
     "task": Entity(
         required=("id", "project_id", "title", "status", "created_at"),
@@ -52,6 +58,7 @@ ENTITIES: dict[str, Entity] = {
             "is_aggregate",
             "agent",
             "cost_usd",
+            "status",
         ),
         ints=frozenset(
             {"input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens"}

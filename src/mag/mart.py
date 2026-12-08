@@ -60,6 +60,25 @@ MIGRATIONS: list[str] = [
       run_id text, source text, type text, status text, records int, reason text,
       primary key (run_id, source));
     """,
+    # 2 — прогноз маржи и потери (изменение forecast-and-waste)
+    """
+    alter table mag.fact_project_margin
+      add column if not exists etc_method text,
+      add column if not exists etc_manual numeric,
+      add column if not exists etc_run_rate numeric,
+      add column if not exists etc_tasks numeric,
+      add column if not exists margin_x1_2 numeric,
+      add column if not exists margin_x1_5 numeric,
+      add column if not exists target_margin numeric,
+      add column if not exists below_target boolean,
+      add column if not exists waste numeric,
+      add column if not exists waste_label text,
+      add column if not exists failed_runs int,
+      add column if not exists failed_share numeric;
+    alter table mag.fact_task_cost
+      add column if not exists failed_runs int,
+      add column if not exists waste numeric;
+    """,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -148,6 +167,19 @@ def rows(model: dict) -> dict[str, list[tuple]]:
                 _n(d["rerun_share"]["eval"]),
                 _n(d["ci_per_pr"]["base"]),
                 _n(d["ci_per_pr"]["eval"]),
+                # миграция 2
+                p["etc_method"],
+                _n(p["etc_options"]["manual"]),
+                _n(p["etc_options"]["run_rate"]),
+                _n(p["etc_options"]["tasks"]),
+                _n(p["margin_x1_2"]),
+                _n(p["margin_x1_5"]),
+                p["target_margin"],
+                p["below_target"],
+                _n(p["waste"]),
+                p["waste"].label,
+                p["failed_runs"],
+                _n(p["failed_share"]),
             )
         )
         for w in d["weeks"]:
@@ -186,6 +218,8 @@ def rows(model: dict) -> dict[str, list[tuple]]:
                 t["aggregate"],
                 t["is_drift"],
                 ", ".join(t["pull_requests"]),
+                t["failed_runs"],
+                _n(t["waste"]),
             )
         )
     for r in model["register"]:

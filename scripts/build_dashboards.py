@@ -191,7 +191,9 @@ def portfolio() -> dict:
                 m.cost_actual as "Затраты поставки", m.margin as "Маржа",
                 m.margin_pct as "Маржа, доля", m.margin_label as "Метка маржи",
                 m.drift_cost as "Затраты на дрейф", m.mlr as "MLR",
-                m.mlr_label as "Метка MLR", d.cost_center as "Центр затрат"
+                m.mlr_label as "Метка MLR", m.target_margin as "Целевая маржа",
+                m.below_target as "Ниже цели", m.margin_x1_5 as "Маржа при остатке ×1,5",
+                m.waste as "Потери на неудачных запусках", d.cost_center as "Центр затрат"
               from mag.fact_project_margin m
               join mag.dim_project d using (snapshot_date, project_id)
               where m.snapshot_date = {SNAP} order by m.margin"""
@@ -364,6 +366,62 @@ def project() -> dict:
                 reruns as "Перезапуски", pull_requests as "PR", url as "Ссылка"
                 from mag.fact_task_cost where {where} and is_drift
                 order by cost_total desc"""
+                )
+            ],
+            fieldConfig={"defaults": {"decimals": 0}, "overrides": []},
+        ),
+        panel(
+            "table",
+            "Прогноз остатка (ETC) и «что, если»",
+            0,
+            28,
+            14,
+            6,
+            [
+                sql(
+                    f"""select etc_method as "Выбран способ", etc_manual as "ETC вручную",
+                etc_run_rate as "ETC по темпу", etc_tasks as "ETC по задачам", eac as "EAC",
+                margin as "Маржа", margin_x1_2 as "Маржа при ×1,2",
+                margin_x1_5 as "Маржа при ×1,5", target_margin as "Целевая маржа",
+                below_target as "Ниже цели"
+                from mag.fact_project_margin where {where}"""
+                )
+            ],
+            fieldConfig={"defaults": {"decimals": 0}, "overrides": []},
+        ),
+        panel(
+            "stat",
+            "Потери на неудачных запусках",
+            14,
+            28,
+            5,
+            6,
+            [sql(f"select waste from mag.fact_project_margin where {where}")],
+            fieldConfig=rub_field(),
+        ),
+        panel(
+            "stat",
+            "Доля неудачных запусков",
+            19,
+            28,
+            5,
+            6,
+            [sql(f"select failed_share from mag.fact_project_margin where {where}")],
+            fieldConfig=percent_field(),
+        ),
+        panel(
+            "table",
+            "Задачи с неудачными запусками",
+            0,
+            34,
+            24,
+            7,
+            [
+                sql(
+                    f"""select task_id as "Задача", title as "Название", failed_runs as "Неудачных",
+                runs as "Всего запусков", waste as "Потери", cost_tokens as "Токены", url as "Ссылка"
+                from mag.fact_task_cost where {where} and failed_runs > 0
+                order by waste desc"""
                 )
             ],
             fieldConfig={"defaults": {"decimals": 0}, "overrides": []},
@@ -671,6 +729,17 @@ def rule(uid, title, query, threshold, summary, severity, kind) -> dict:
 
 
 ALERT_RULES = [
+    (
+        "mag-margin-below-target",
+        "Маржа проекта ниже целевой",
+        f"""select project_id, (target_margin - margin_pct)::float as value
+         from mag.fact_project_margin
+         where snapshot_date = {LATEST} and below_target""",
+        0,
+        "Прогноз маржи проекта {{ $labels.project_id }} ниже целевой",
+        "critical",
+        "business",
+    ),
     (
         "mag-drift-two-weeks",
         "Дрейф себестоимости две недели подряд",

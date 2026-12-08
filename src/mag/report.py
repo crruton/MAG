@@ -34,6 +34,13 @@ def plain(value: Value | None, places: int = 2) -> str:
     return f"{value.amount:.{places}f}"
 
 
+def _target(p: dict) -> str:
+    if p.get("target_margin") is None:
+        return "не задана"
+    text = f"{p['target_margin'] * 100:.0f}%"
+    return f"{text} — ниже цели" if p["below_target"] else f"{text} — в норме"
+
+
 def sections(model: dict) -> list[tuple[str, list[str], list[list[str]]]]:
     """Разделы отчёта как таблицы: (заголовок, колонки, строки)."""
     out = []
@@ -49,6 +56,7 @@ def sections(model: dict) -> list[tuple[str, list[str], list[list[str]]]]:
                 "Маржа, %",
                 "Затраты на дрейф",
                 "MLR",
+                "Цель",
             ],
             [
                 [
@@ -60,6 +68,7 @@ def sections(model: dict) -> list[tuple[str, list[str], list[list[str]]]]:
                     pct(p["margin_pct"]),
                     rub(p["drift_cost"]),
                     pct(p["mlr"]),
+                    _target(p),
                 ]
                 for p in model["projects"]
             ],
@@ -105,13 +114,35 @@ def sections(model: dict) -> list[tuple[str, list[str], list[list[str]]]]:
         d = p["drift"]
         rows = [[CHANNEL[c], rub(v)] for c, v in p["costs"].items()]
         if p["contract"] == "fixed_price":
-            rows += [["ETC (оставшийся объём)", rub(p["etc"])], ["EAC", rub(p["eac"])]]
+            opts = p["etc_options"]
+            names = {
+                "manual": "вручную",
+                "run_rate": "по темпу затрат",
+                "tasks": "по открытым задачам",
+            }
+            rows += [
+                [f"ETC {names[m]}" + (" — выбран" if m == p["etc_method"] else ""), rub(opts[m])]
+                for m in ("manual", "run_rate", "tasks")
+            ]
+            rows += [
+                ["EAC", rub(p["eac"])],
+                ["Маржа, если остаток вырастет ×1,2", rub(p["margin_x1_2"])],
+                ["Маржа, если остаток вырастет ×1,5", rub(p["margin_x1_5"])],
+            ]
         else:
             rows += [
                 ["Риск списания", rub(p["write_off_risk"])],
                 ["Перевыставлено клиенту", rub(p["pass_through"])],
                 ["Деньги клиента на дрейф", rub(p.get("client_drift_money"))],
             ]
+        rows += [
+            ["Целевая маржа", _target(p)],
+            [
+                "Потери на неудачных запусках",
+                f"{rub(p['waste'])}; неудачных запусков {p['failed_runs']}"
+                + (f" ({plain(p['failed_share'])})" if p["failed_share"].known else ""),
+            ],
+        ]
         envelope = (
             f"{num(d['envelope'], 0)} ₽ × {d['threshold']} = {num(d['limit'], 0)} ₽"
             if d["envelope"] is not None

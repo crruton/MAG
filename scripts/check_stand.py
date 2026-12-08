@@ -61,14 +61,14 @@ def main() -> int:
             f"источник {uid} здоров",
         )
     rules = get(f"{GRAFANA}/api/v1/provisioning/alert-rules", auth=True)
-    if len(rules) < 8:
-        raise SystemExit(f"НЕ ПРОШЛО: загружено {len(rules)} правил оповещений из 8")
+    if len(rules) < 9:
+        raise SystemExit(f"НЕ ПРОШЛО: загружено {len(rules)} правил оповещений из 9")
     print(f"OK: правил оповещений {len(rules)}")
 
     def evaluated():
         data = get(f"{GRAFANA}/api/prometheus/grafana/api/v1/rules", auth=True)
         found = [r for g in data["data"]["groups"] for r in g["rules"]]
-        if len(found) < 8 or any(r.get("lastEvaluation", "").startswith("0001") for r in found):
+        if len(found) < 9 or any(r.get("lastEvaluation", "").startswith("0001") for r in found):
             return None
         broken = [f"{r['name']}: {r.get('lastError')}" for r in found if r.get("health") == "error"]
         if broken:
@@ -78,7 +78,12 @@ def main() -> int:
     wait(evaluated, "правила вычислены без ошибок", timeout=240)
 
     # На примере обязаны сработать: хак D-1 дороже исправления и просрочен, MLR alpha 6,3%.
-    must_fire = {"Хак дороже исправления", "Просроченное исключение", "MLR проекта выше порога"}
+    must_fire = {
+        "Хак дороже исправления",
+        "Просроченное исключение",
+        "MLR проекта выше порога",
+        "Маржа проекта ниже целевой",
+    }
 
     def fired():
         found = evaluated() or []
