@@ -60,10 +60,53 @@ MIGRATIONS: list[str] = [
       run_id text, source text, type text, status text, records int, reason text,
       primary key (run_id, source));
     """,
+    # 2 — прогноз маржи и потери (изменение forecast-and-waste)
+    """
+    alter table mag.fact_project_margin
+      add column if not exists etc_method text,
+      add column if not exists etc_manual numeric,
+      add column if not exists etc_run_rate numeric,
+      add column if not exists etc_tasks numeric,
+      add column if not exists margin_x1_2 numeric,
+      add column if not exists margin_x1_5 numeric,
+      add column if not exists target_margin numeric,
+      add column if not exists below_target boolean,
+      add column if not exists waste numeric,
+      add column if not exists waste_label text,
+      add column if not exists failed_runs int,
+      add column if not exists failed_share numeric;
+    alter table mag.fact_task_cost
+      add column if not exists failed_runs int,
+      add column if not exists waste numeric;
+    """,
+    # 3 — агенты и здоровье реестра (изменение agents-and-register-health)
+    """
+    create table if not exists mag.fact_agent (
+      snapshot_date date, project_id text, agent text, model text,
+      tasks int, closed_tasks int, runs int, failed_runs int,
+      cost numeric, cost_label text, cost_per_closed_task numeric, waste numeric,
+      cache_hit_ratio numeric, cache_write_share numeric, hint text,
+      primary key (snapshot_date, project_id, agent, model));
+    create table if not exists mag.fact_register_health (
+      snapshot_date date, project_id text, open_entries int, fixed int, waivers int,
+      fix_rate numeric, window_months int, median_lifetime_days numeric, undated_closed int,
+      primary key (snapshot_date, project_id));
+    """,
+    # 4 — Interest из частей и калибровка (изменение interest-parts-calibration)
+    """
+    alter table mag.fact_drift_entry
+      add column if not exists interest_breakdown jsonb,
+      add column if not exists measured_monthly numeric,
+      add column if not exists calibration_ratio numeric;
+    alter table mag.fact_project_margin
+      add column if not exists calibration numeric;
+    """,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
 SNAPSHOT_TABLES = (
+    "fact_agent",
+    "fact_register_health",
     "fact_project_margin",
     "fact_task_cost",
     "fact_week",
@@ -148,6 +191,21 @@ def rows(model: dict) -> dict[str, list[tuple]]:
                 _n(d["rerun_share"]["eval"]),
                 _n(d["ci_per_pr"]["base"]),
                 _n(d["ci_per_pr"]["eval"]),
+                # миграция 2
+                p["etc_method"],
+                _n(p["etc_options"]["manual"]),
+                _n(p["etc_options"]["run_rate"]),
+                _n(p["etc_options"]["tasks"]),
+                _n(p["margin_x1_2"]),
+                _n(p["margin_x1_5"]),
+                p["target_margin"],
+                p["below_target"],
+                _n(p["waste"]),
+                p["waste"].label,
+                p["failed_runs"],
+                _n(p["failed_share"]),
+                # миграция 4
+                _n(p["calibration"]),
             )
         )
         for w in d["weeks"]:
@@ -186,6 +244,43 @@ def rows(model: dict) -> dict[str, list[tuple]]:
                 t["aggregate"],
                 t["is_drift"],
                 ", ".join(t["pull_requests"]),
+                t["failed_runs"],
+                _n(t["waste"]),
+            )
+        )
+    for a in model.get("agents", []):
+        out["fact_agent"].append(
+            (
+                day,
+                a["project_id"],
+                a["agent"],
+                a["model"],
+                a["tasks"],
+                a["closed_tasks"],
+                a["runs"],
+                a["failed_runs"],
+                _n(a["cost"]),
+                a["cost"].label,
+                _n(a["cost_per_closed_task"]),
+                _n(a["waste"]),
+                a["cache_hit_ratio"],
+                a["cache_write_share"],
+                a["hint"],
+            )
+        )
+    for p in model["projects"]:
+        h = p["register_health"]
+        out["fact_register_health"].append(
+            (
+                day,
+                p["id"],
+                h["open"],
+                h["fixed"],
+                h["waivers"],
+                _n(h["fix_rate"]),
+                h["window_months"],
+                h["median_lifetime_days"],
+                h["undated_closed"],
             )
         )
     for r in model["register"]:
@@ -215,6 +310,12 @@ def rows(model: dict) -> dict[str, list[tuple]]:
                 r["severity_band"],
                 _n(r["measured_cost"]),
                 r["measured_tasks"],
+                json.dumps(
+                    {ch: str(v.amount) for ch, v in r["interest_breakdown"].items() if v.known},
+                    ensure_ascii=False,
+                ),
+                _n(r["measured_monthly"]),
+                _n(r["calibration_ratio"]),
             )
         )
     return out

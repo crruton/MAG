@@ -66,6 +66,7 @@ projects:
     started_at: 2026-10-01
     ends_at: 2027-03-31
     cost_center: CC-DELIVERY-1
+    target_margin: 0.25
   - id: beta
     name: Бета (T&M)
     contract: tm
@@ -73,6 +74,7 @@ projects:
     client_rate_per_hour: 3500
     pass_through_agent_costs: false
     cost_center: CC-DELIVERY-2
+    target_margin: 0.30
 """
 
 PRICES_YAML = """\
@@ -105,6 +107,12 @@ drifts:
     expires_at: 2026-11-30
     status: open
     interest_rub_month: 85800
+    # Части по слайду 8: 4 скоординированных релиза × 5 ч × 2 190 ₽, риск 0,1 × 300 000 ₽,
+    # дополнительная нагрузка на БД 12 000 ₽.
+    interest_parts:
+      - {{channel: C2, kind: hours, hours_per_event: 5, events_per_month: 4}}
+      - {{channel: C3, kind: risk, probability: 0.1, impact_rub: 300000}}
+      - {{channel: C1, kind: rub, rub_month: 12000}}
     principal_rub: 87600
     level: L2
     nature: данные
@@ -135,6 +143,30 @@ drifts:
     adr: ADR-0007
     interest_rub_month: 15000
     principal_rub: 30000
+  - id: D-4
+    project_id: alpha
+    kind: drift
+    title: Сервис отчётов ходил в API биллинга в обход шлюза
+    owner: tech-lead
+    opened_at: 2026-06-15
+    closed_at: 2026-08-01
+    status: fixed
+    resolution: fix
+    interest_rub_month: 20000
+    principal_rub: 40000
+  - id: D-5
+    project_id: alpha
+    kind: hack
+    hack_class: H6
+    title: JSON-поле вместо таблицы для настроек тарифов
+    owner: architect
+    opened_at: 2026-07-20
+    status: accepted
+    resolution: waiver
+    expires_at: 2027-03-31
+    adr: ADR-0009
+    interest_rub_month: 10000
+    principal_rub: 60000
 """
 
 
@@ -189,7 +221,11 @@ def generate() -> dict[str, list[dict]]:
                             "cache_read_tokens": rnd.randint(500_000, 1_500_000),
                             "cache_write_tokens": rnd.randint(50_000, 150_000),
                             "is_rerun": r > 0,
-                            "agent": "coder",
+                            # Перезапуск значит, что предыдущий запуск не дал результата.
+                            # Без новых вызовов rnd: остальные данные примера не меняются.
+                            "status": "failed" if r < runs - 1 else "completed",
+                            # Два агента: «ревьюер» берёт каждую третью задачу.
+                            "agent": "reviewer" if number % 3 == 0 else "coder",
                         }
                     )
                 pr = f"{project}!{number}"

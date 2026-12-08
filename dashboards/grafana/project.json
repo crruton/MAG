@@ -334,6 +334,144 @@
         "overrides": []
       },
       "id": 8
+    },
+    {
+      "type": "table",
+      "title": "Прогноз остатка (ETC) и «что, если»",
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 14,
+        "h": 6
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select etc_method as \"Выбран способ\", etc_manual as \"ETC вручную\", etc_run_rate as \"ETC по темпу\", etc_tasks as \"ETC по задачам\", eac as \"EAC\", margin as \"Маржа\", margin_x1_2 as \"Маржа при ×1,2\", margin_x1_5 as \"Маржа при ×1,5\", target_margin as \"Целевая маржа\", below_target as \"Ниже цели\" from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and project_id = '${project}'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "id": 9
+    },
+    {
+      "type": "stat",
+      "title": "Потери на неудачных запусках",
+      "gridPos": {
+        "x": 14,
+        "y": 28,
+        "w": 5,
+        "h": 6
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select waste from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and project_id = '${project}'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyRUB",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "id": 10
+    },
+    {
+      "type": "stat",
+      "title": "Доля неудачных запусков",
+      "gridPos": {
+        "x": 19,
+        "y": 28,
+        "w": 5,
+        "h": 6
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select failed_share from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and project_id = '${project}'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "id": 11
+    },
+    {
+      "type": "table",
+      "title": "Задачи с неудачными запусками",
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select task_id as \"Задача\", title as \"Название\", failed_runs as \"Неудачных\", runs as \"Всего запусков\", waste as \"Потери\", cost_tokens as \"Токены\", url as \"Ссылка\" from mag.fact_task_cost where snapshot_date = '${snapshot}'::date and project_id = '${project}' and failed_runs > 0 order by waste desc"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "id": 12
     }
   ]
 }
