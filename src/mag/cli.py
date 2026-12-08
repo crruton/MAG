@@ -90,7 +90,7 @@ def cmd_publish(args, ws, run) -> None:
         raise CommandError(f"Не задана переменная окружения {args.dsn_env} (строка подключения)")
     snap, model = _model(args, ws)
     runs = logs.read_runs(ws.logs)
-    counts = mart.publish(model, runs, dsn)
+    counts = mart.publish(model, runs, dsn, workspace=ws.workspace_id)
     run.records = sum(counts.values())
     print(
         f"Витрина: снимок {model['snapshot_date']} — "
@@ -217,6 +217,12 @@ def cmd_import_finance(args, ws, run) -> None:
     print(f"Импорт финансов: {count} строк")
 
 
+def cmd_mcp(args, ws, run) -> None:
+    from mag import mcp_server
+
+    mcp_server.serve(ws.root)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="mag",
@@ -266,6 +272,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="unit-метрики: ₽ на задачу, MLR, Interest",
     )
     p.set_defaults(func=cmd_export_units, name="export units")
+
+    p = sub.add_parser("mcp", parents=[common], help="MCP-сервер на stdio для Claude Code")
+    p.set_defaults(func=cmd_mcp, name="mcp")
 
     imp = sub.add_parser("import", help="импорт из FinOps и учётной системы")
     imp_sub = imp.add_subparsers(dest="what")

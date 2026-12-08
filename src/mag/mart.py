@@ -101,6 +101,35 @@ MIGRATIONS: list[str] = [
     alter table mag.fact_project_margin
       add column if not exists calibration numeric;
     """,
+    # 5 — несколько рабочих каталогов в одной витрине (E22.1)
+    """
+    alter table mag.dim_snapshot add column if not exists workspace text not null default 'default';
+    alter table mag.dim_snapshot drop constraint if exists dim_snapshot_pkey;
+    alter table mag.dim_snapshot add primary key (workspace, snapshot_date);
+    alter table mag.dim_project add column if not exists workspace text not null default 'default';
+    alter table mag.dim_project drop constraint if exists dim_project_pkey;
+    alter table mag.dim_project add primary key (workspace, snapshot_date, project_id);
+    alter table mag.fact_project_margin add column if not exists workspace text not null default 'default';
+    alter table mag.fact_project_margin drop constraint if exists fact_project_margin_pkey;
+    alter table mag.fact_project_margin add primary key (workspace, snapshot_date, project_id);
+    alter table mag.fact_task_cost add column if not exists workspace text not null default 'default';
+    alter table mag.fact_task_cost drop constraint if exists fact_task_cost_pkey;
+    alter table mag.fact_task_cost add primary key (workspace, snapshot_date, task_id);
+    alter table mag.fact_week add column if not exists workspace text not null default 'default';
+    alter table mag.fact_week drop constraint if exists fact_week_pkey;
+    alter table mag.fact_week add primary key (workspace, snapshot_date, project_id, week_start);
+    alter table mag.fact_drift_entry add column if not exists workspace text not null default 'default';
+    alter table mag.fact_drift_entry drop constraint if exists fact_drift_entry_pkey;
+    alter table mag.fact_drift_entry add primary key (workspace, snapshot_date, entry_id);
+    alter table mag.fact_agent add column if not exists workspace text not null default 'default';
+    alter table mag.fact_agent drop constraint if exists fact_agent_pkey;
+    alter table mag.fact_agent add primary key (workspace, snapshot_date, project_id, agent, model);
+    alter table mag.fact_register_health add column if not exists workspace text not null default 'default';
+    alter table mag.fact_register_health drop constraint if exists fact_register_health_pkey;
+    alter table mag.fact_register_health add primary key (workspace, snapshot_date, project_id);
+    alter table mag.run add column if not exists workspace text not null default 'default';
+    alter table mag.source_status add column if not exists workspace text not null default 'default';
+    """,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -322,7 +351,9 @@ def rows(model: dict) -> dict[str, list[tuple]]:
 
 
 INSERT = {
-    "dim_snapshot": "(snapshot_date, captured_at, warnings, sources) values (%s,%s,%s,%s)",
+    "dim_snapshot": (
+        "(snapshot_date, captured_at, warnings, sources, workspace) values (%s,%s,%s,%s,%s)"
+    ),
 }
 
 
@@ -333,7 +364,9 @@ def _insert_sql(table: str, width: int) -> str:
     return f"insert into mag.{table} values ({','.join(['%s'] * width)})"  # noqa: S608
 
 
-def publish(model: dict, runs: list[dict], dsn: str, connect=None) -> dict[str, int]:
+def publish(
+    model: dict, runs: list[dict], dsn: str, connect=None, workspace: str = "default"
+) -> dict[str, int]:
     if connect is None:
         try:
             import psycopg
@@ -347,16 +380,18 @@ def publish(model: dict, runs: list[dict], dsn: str, connect=None) -> dict[str, 
             migrate(cur)
             for table in SNAPSHOT_TABLES:
                 cur.execute(
-                    f"delete from mag.{table} where snapshot_date = %s",  # noqa: S608 — константа
-                    (model["snapshot_date"],),
+                    f"delete from mag.{table} where snapshot_date = %s and workspace = %s",  # noqa: S608
+                    (model["snapshot_date"], workspace),
                 )
             for table in reversed(SNAPSHOT_TABLES):
                 for row in data[table]:
-                    cur.execute(_insert_sql(table, len(row)), row)
+                    # Колонка workspace добавлена миграцией 5 последней.
+                    full = (*row, workspace)
+                    cur.execute(_insert_sql(table, len(full)), full)
                 counts[table] = len(data[table])
             for run in runs:
                 cur.execute(
-                    "insert into mag.run values (%s,%s,%s,%s,%s,%s,%s,%s) "
+                    "insert into mag.run values (%s,%s,%s,%s,%s,%s,%s,%s,%s) "
                     "on conflict (run_id) do nothing",
                     (
                         run["run_id"],
@@ -367,11 +402,12 @@ def publish(model: dict, runs: list[dict], dsn: str, connect=None) -> dict[str, 
                         run["result"],
                         run.get("records"),
                         run.get("error"),
+                        workspace,
                     ),
                 )
                 for source, s in (run.get("sources") or {}).items():
                     cur.execute(
-                        "insert into mag.source_status values (%s,%s,%s,%s,%s,%s) "
+                        "insert into mag.source_status values (%s,%s,%s,%s,%s,%s,%s) "
                         "on conflict (run_id, source) do nothing",
                         (
                             run["run_id"],
@@ -380,6 +416,7 @@ def publish(model: dict, runs: list[dict], dsn: str, connect=None) -> dict[str, 
                             s.get("status"),
                             s.get("records"),
                             s.get("reason"),
+                            workspace,
                         ),
                     )
             counts["run"] = len(runs)
