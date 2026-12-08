@@ -135,6 +135,12 @@ def build(snapshot: Snapshot, settings: dict, drifts: list[dict]) -> dict:
         hours[log["project_id"]][bucket] += dec(log.get("hours"))
 
     warnings.extend(prices.warnings())
+    for task in data.get("task", []):
+        if task.get("usage_unreported_runs"):
+            warnings.append(
+                f"Задача {task['id']}: {task['usage_unreported_runs']} запусков без данных "
+                "о токенах — затраты по ней занижены"
+            )
 
     # --- строки задач
     task_rows = []

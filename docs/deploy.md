@@ -11,7 +11,22 @@ mag ──OTLP──► OpenTelemetry Collector ──► Loki (логи)
  └── export ──► SeaweedFS (S3) ──► FinOps компании
 ```
 
-## Запуск
+## Локально одной командой (Windows)
+
+```
+$env:MAG_MULTICA_DIR = "C:\work\multica"     # клон multica-ai/multica с .env
+powershell -File deploy/local.ps1 up       # Docker Desktop, Multica, стенд MAG
+powershell -File deploy/local.ps1 status
+powershell -File deploy/local.ps1 down     # остановить; данные остаются в томах
+powershell -File deploy/local.ps1 down -StopDocker
+```
+
+Скрипт запускает Docker Desktop, если он выключен, при первом запуске
+создаёт `deploy/.env` со случайными паролями (не печатает их) и ждёт
+готовности Multica (API 8085, веб 4500) и Grafana (3000). Без
+`MAG_MULTICA_DIR` поднимается только стенд MAG.
+
+## Запуск вручную
 
 ```
 cp deploy/.env.example deploy/.env        # задайте пароли
