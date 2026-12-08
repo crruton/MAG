@@ -19,6 +19,8 @@ htmlcov/
 examples/workspace/.mag/
 examples/workspace/logs/
 examples/workspace/out/
+# Включённый канал Telegram — копия шаблона, создаётся deploy/local.ps1
+deploy/grafana/provisioning/alerting/telegram.yaml
 
 # Секреты
 .env

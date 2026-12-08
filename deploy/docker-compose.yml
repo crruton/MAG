@@ -43,6 +43,9 @@ services:
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
       MAG_PG_PASSWORD: ${MAG_PG_PASSWORD}
+      # Канал Telegram (необязательно, E22.3): см. deploy/grafana/optional/telegram.yaml
+      MAG_TELEGRAM_BOT_TOKEN: ${MAG_TELEGRAM_BOT_TOKEN:-}
+      MAG_TELEGRAM_CHAT_ID: ${MAG_TELEGRAM_CHAT_ID:-}
     ports: ["127.0.0.1:3000:3000"]
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
