@@ -189,7 +189,8 @@ def test_mart_rows_cover_every_table(example_ws):
     _, _, model = _example(example_ws)
     rows = mart.rows(model)
     assert rows["fact_project_margin"] and rows["fact_task_cost"] and rows["fact_week"]
-    assert len(rows["fact_drift_entry"]) == 3
+    assert len(rows["fact_drift_entry"]) == 5
+    assert rows["fact_agent"] and rows["fact_register_health"]
 
 
 def test_cli_end_to_end(example_ws, capsys):

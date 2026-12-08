@@ -137,6 +137,30 @@ drifts:
     adr: ADR-0007
     interest_rub_month: 15000
     principal_rub: 30000
+  - id: D-4
+    project_id: alpha
+    kind: drift
+    title: Сервис отчётов ходил в API биллинга в обход шлюза
+    owner: tech-lead
+    opened_at: 2026-06-15
+    closed_at: 2026-08-01
+    status: fixed
+    resolution: fix
+    interest_rub_month: 20000
+    principal_rub: 40000
+  - id: D-5
+    project_id: alpha
+    kind: hack
+    hack_class: H6
+    title: JSON-поле вместо таблицы для настроек тарифов
+    owner: architect
+    opened_at: 2026-07-20
+    status: accepted
+    resolution: waiver
+    expires_at: 2027-03-31
+    adr: ADR-0009
+    interest_rub_month: 10000
+    principal_rub: 60000
 """
 
 
@@ -194,7 +218,8 @@ def generate() -> dict[str, list[dict]]:
                             # Перезапуск значит, что предыдущий запуск не дал результата.
                             # Без новых вызовов rnd: остальные данные примера не меняются.
                             "status": "failed" if r < runs - 1 else "completed",
-                            "agent": "coder",
+                            # Два агента: «ревьюер» берёт каждую третью задачу.
+                            "agent": "reviewer" if number % 3 == 0 else "coder",
                         }
                     )
                 pr = f"{project}!{number}"

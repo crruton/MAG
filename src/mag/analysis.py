@@ -76,10 +76,25 @@ def build(snapshot: Snapshot, settings: dict, drifts: list[dict]) -> dict:
     # Затраты с датой — для темпа затрат (ETC по темпу).
     dated: dict[str, list[tuple[date, Value]]] = defaultdict(list)
     failed_cost: dict[str, list[Value]] = defaultdict(list)
+    run_facts: list[dict] = []  # для разреза по агентам и моделям
 
     for run in data.get("agent_run", []):
         value = prices.token_cost(run)
         tid = run["task_id"]
+        run_facts.append(
+            {
+                "task": tid,
+                "agent": run.get("agent") or "без агента",
+                "model": str(run.get("model") or "unknown"),
+                "aggregate": bool(run.get("is_aggregate")),
+                "failed": str(run.get("status") or "").lower() in FAILED,
+                "breakdown": prices.token_breakdown(run),
+                "tokens": {
+                    k: int(run.get(f"{k}_tokens") or 0)
+                    for k in ("input", "output", "cache_read", "cache_write")
+                },
+            }
+        )
         task_cost[tid]["tokens"].append(value)
         stats = task_runs[tid]
         if run.get("is_aggregate"):
@@ -328,6 +343,13 @@ def build(snapshot: Snapshot, settings: dict, drifts: list[dict]) -> dict:
         row["drift"] = _drift(pid, task_rows, data, report_date, drift_cfg)
         projects_out.append(row)
 
+    agents_out = _agents(run_facts, task_rows, settings.get("agents") or {})
+    for row in projects_out:
+        row["register_health"] = register.health(
+            [e for e in entries if e["project_id"] == row["id"]],
+            report_date,
+            int((settings.get("register") or {}).get("fix_window_months", 4)),
+        )
     totals = {
         key: total([p[key] for p in projects_out])
         for key in ("revenue", "actual", "drift_cost", "interest")
@@ -340,9 +362,92 @@ def build(snapshot: Snapshot, settings: dict, drifts: list[dict]) -> dict:
         "projects": projects_out,
         "tasks": task_rows,
         "register": entries,
+        "agents": agents_out,
         "totals": totals,
         "settings": drift_cfg,
     }
+
+
+def _agents(run_facts: list[dict], task_rows: list[dict], cfg: dict) -> list[dict]:
+    """Разрез по проекту, агенту и модели (спецификация agent-efficiency)."""
+    write_limit = Decimal(str(cfg.get("cache_write_share", 0.5)))
+    hit_limit = Decimal(str(cfg.get("cache_hit_ratio", 0.8)))
+    tasks = {t["id"]: t for t in task_rows}
+    keys_of_task: dict[str, set] = defaultdict(set)
+    groups: dict[tuple, dict] = {}
+    for fact in run_facts:
+        task = tasks.get(fact["task"])
+        if task is None:
+            continue
+        key = (task["project_id"], fact["agent"], fact["model"])
+        if fact["aggregate"] and fact["model"] == "provider-priced":
+            # Цена провайдера не говорит о модели: относим к агенту с его основной моделью.
+            continue
+        keys_of_task[fact["task"]].add(key)
+        g = groups.setdefault(
+            key,
+            {"runs": 0, "failed": 0, "tokens": defaultdict(int), "cost": defaultdict(list)},
+        )
+        if not fact["aggregate"]:
+            g["runs"] += 1
+            g["failed"] += 1 if fact["failed"] else 0
+        for k, v in fact["tokens"].items():
+            g["tokens"][k] += v
+        for k, v in fact["breakdown"].items():
+            g["cost"][k].append(v)
+    out = []
+    for key, g in sorted(groups.items()):
+        project_id, agent, model = key
+        mine = [t for tid, keys in keys_of_task.items() if key in keys for t in [tasks[tid]]]
+
+        def share(t: dict) -> Decimal:
+            return Decimal(1) / Decimal(len(keys_of_task[t["id"]]))
+
+        split = any(len(keys_of_task[t["id"]]) > 1 for t in mine)
+        label = ESTIMATED if split else MEASURED
+        cost = total([t["channels"]["tokens"].scale(share(t)) for t in mine])
+        closed = [t for t in mine if t["closed"]]
+        closed_cost = total([t["channels"]["tokens"].scale(share(t)) for t in closed])
+        per_closed = (
+            Value(closed_cost.amount / Decimal(len(closed)), weakest(closed_cost.label, label))
+            if closed
+            else Value.missing()
+        )
+        tok = g["tokens"]
+        context = tok["input"] + tok["cache_read"] + tok["cache_write"]
+        hit = Decimal(tok["cache_read"]) / Decimal(context) if context else None
+        costs = {k: total(v) for k, v in g["cost"].items()}
+        all_cost = sum((v.amount for v in costs.values() if v.known), Decimal(0))
+        write_share = (
+            costs["cache_write"].amount / all_cost
+            if all_cost and "cache_write" in costs and costs["cache_write"].known
+            else None
+        )
+        hint = None
+        if write_share is not None and hit is not None:
+            if write_share > write_limit and hit < hit_limit:
+                hint = (
+                    "контекст плохо переиспользуется: запись в кэш — "
+                    f"{write_share * 100:.0f}% стоимости при доле чтения {hit:.2f}"
+                )
+        out.append(
+            {
+                "project_id": project_id,
+                "agent": agent,
+                "model": model,
+                "tasks": len(mine),
+                "closed_tasks": len(closed),
+                "runs": g["runs"],
+                "failed_runs": g["failed"],
+                "cost": Value(cost.amount, weakest(cost.label, label)),
+                "cost_per_closed_task": per_closed,
+                "waste": total([t["waste"].scale(share(t)) for t in mine]),
+                "cache_hit_ratio": hit,
+                "cache_write_share": write_share,
+                "hint": hint,
+            }
+        )
+    return out
 
 
 def _what_if(price: Value | None, actual: Value, etc: Value, factor: str) -> Value:

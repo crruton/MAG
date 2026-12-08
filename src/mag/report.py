@@ -183,6 +183,70 @@ def sections(model: dict) -> list[tuple[str, list[str], list[list[str]]]]:
                 ],
             )
         )
+    if model.get("agents"):
+        out.append(
+            (
+                "Агенты и модели",
+                [
+                    "Проект",
+                    "Агент",
+                    "Модель",
+                    "Задач (закрыто)",
+                    "Запусков (неудачных)",
+                    "Токены",
+                    "₽ на закрытую задачу",
+                    "Потери",
+                    "Доля чтения кэша",
+                    "Запись в кэш, доля стоимости",
+                    "Подсказка",
+                ],
+                [
+                    [
+                        a["project_id"],
+                        a["agent"],
+                        a["model"],
+                        f"{a['tasks']} ({a['closed_tasks']})",
+                        f"{a['runs']} ({a['failed_runs']})",
+                        rub(a["cost"]),
+                        rub(a["cost_per_closed_task"]),
+                        rub(a["waste"], label=False),
+                        NO_DATA if a["cache_hit_ratio"] is None else f"{a['cache_hit_ratio']:.2f}",
+                        NO_DATA
+                        if a["cache_write_share"] is None
+                        else f"{a['cache_write_share'] * 100:.0f}%",
+                        a["hint"] or "",
+                    ]
+                    for a in model["agents"]
+                ],
+            )
+        )
+    out.append(
+        (
+            "Здоровье реестра",
+            [
+                "Проект",
+                "Открыто",
+                "Устранено",
+                "Исключений",
+                "Устранено за срок",
+                "Медианное время жизни, дней",
+            ],
+            [
+                [
+                    p["id"],
+                    str(h["open"]),
+                    str(h["fixed"]),
+                    str(h["waivers"]),
+                    f"{pct(h['fix_rate'])} за {h['window_months']} мес.",
+                    NO_DATA
+                    if h["median_lifetime_days"] is None
+                    else f"{h['median_lifetime_days']:.0f}",
+                ]
+                for p in model["projects"]
+                for h in [p["register_health"]]
+            ],
+        )
+    )
     out.append(
         (
             "Реестр дрейфов и хаков",

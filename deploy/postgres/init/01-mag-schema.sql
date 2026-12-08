@@ -66,3 +66,16 @@ alter table mag.fact_project_margin
       add column if not exists failed_runs int,
       add column if not exists waste numeric;
 insert into mag.schema_version (version) values (2) on conflict do nothing;
+
+-- миграция 3
+create table if not exists mag.fact_agent (
+      snapshot_date date, project_id text, agent text, model text,
+      tasks int, closed_tasks int, runs int, failed_runs int,
+      cost numeric, cost_label text, cost_per_closed_task numeric, waste numeric,
+      cache_hit_ratio numeric, cache_write_share numeric, hint text,
+      primary key (snapshot_date, project_id, agent, model));
+    create table if not exists mag.fact_register_health (
+      snapshot_date date, project_id text, open_entries int, fixed int, waivers int,
+      fix_rate numeric, window_months int, median_lifetime_days numeric, undated_closed int,
+      primary key (snapshot_date, project_id));
+insert into mag.schema_version (version) values (3) on conflict do nothing;

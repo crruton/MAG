@@ -51,8 +51,8 @@ def main() -> int:
     wait(lambda: get(f"{GRAFANA}/api/health").get("database") == "ok", "Grafana запущена")
     boards = wait(lambda: get(f"{GRAFANA}/api/search?tag=mag", auth=True), "дашборды загружены")
     titles = sorted(b["title"] for b in boards)
-    if len(titles) != 4:
-        raise SystemExit(f"НЕ ПРОШЛО: ожидалось 4 дашборда, есть {titles}")
+    if len(titles) != 5:
+        raise SystemExit(f"НЕ ПРОШЛО: ожидалось 5 дашбордов, есть {titles}")
     for uid in ("mag-pg", "mag-loki", "mag-vm"):
         wait(
             lambda u=uid: (
