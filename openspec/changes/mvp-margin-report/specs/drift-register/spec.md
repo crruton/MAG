@@ -49,12 +49,20 @@ status is not `fixed`.
 
 The system SHALL compute MLR per project as the sum of `interest_rub_month`
 of open entries divided by the project's monthly revenue, and SHALL label it
-`допущение` while interest values are entered manually.
+`допущение` while interest values are entered manually. For a `fixed_price`
+project, monthly revenue SHALL be the contract price divided by the number
+of contract months between `started_at` and `ends_at`; without these dates
+MLR MUST be shown as «нет данных».
 
 #### Scenario: MLR проекта
 
 - **WHEN** открытые записи дают 350 000 ₽/мес, выручка проекта 10 000 000 ₽/мес
 - **THEN** MLR проекта равен 3,5% с меткой «допущение»
+
+#### Scenario: MLR fixed price
+
+- **WHEN** договор на 12 000 000 ₽ на 6 месяцев, открытые записи дают 100 000 ₽/мес
+- **THEN** месячная выручка равна 2 000 000 ₽, MLR — 5%
 
 ### Requirement: Связь с измеренными затратами
 
