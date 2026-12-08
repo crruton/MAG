@@ -30,6 +30,23 @@ of each record.
 - **THEN** отчёт выводит предупреждение с именем модели и числом запусков
 - **AND** эти токены не включаются в сумму молча
 
+### Requirement: Себестоимость часа по ролям
+
+The system SHALL price a worklog hour by `price` with `kind: hour` and `key`
+equal to the worklog `role`, falling back to `key: default`. A worklog
+without a matching price MUST produce a warning and MUST NOT be counted as
+zero cost.
+
+#### Scenario: Роль без своей ставки
+
+- **WHEN** у ворклога роль `qa`, а в ценах есть только `default`
+- **THEN** часы считаются по ставке `default`
+
+#### Scenario: Нет ни роли, ни ставки по умолчанию
+
+- **WHEN** у ворклога нет подходящей цены часа
+- **THEN** отчёт выводит предупреждение с проектом и числом часов
+
 ### Requirement: Маржа fixed price
 
 For a `fixed_price` project, the system SHALL report actual cost to date,

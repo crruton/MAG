@@ -1,6 +1,6 @@
 # 0003. Ветки dev и prod, CI-гейты
 
-- **Статус:** PROPOSED
+- **Статус:** APPROVED (08.12.2026)
 - **Дата:** 2026-12-08
 - **Applies To:** `.github/**`, `scripts/**`
 - **Reconsider When:** в проекте больше одного постоянного разработчика (тогда
@@ -26,7 +26,7 @@
   - `test` — pytest на Linux и Windows, Python 3.11 и 3.13, дымовой запуск CLI;
   - `docs` — ссылки, оглавление, индекс ADR, `openspec validate --strict`;
   - `hygiene` — `git diff --check`, запись в CHANGELOG для pull request;
-  - `secrets` — gitleaks по всей истории;
+  - `secrets` — gitleaks по всей истории (бинарник, не action);
   - `gate` — зелёный, только если зелёные все остальные. Это единственная
     обязательная проверка, поэтому новая проверка не требует правки защиты
     ветки.

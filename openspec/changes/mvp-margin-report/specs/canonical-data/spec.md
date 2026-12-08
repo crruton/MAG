@@ -19,6 +19,18 @@ The system SHALL accept data only as canonical entities: `project`, `task`,
 - **WHEN** запись содержит поле, которого нет в схеме
 - **THEN** поле сохраняется в снимке и игнорируется ядром без ошибки
 
+### Requirement: Агрегированные запуски
+
+When a source reports token usage only per task, the adapter SHALL write one
+`agent_run` per task and model with `is_aggregate: true`. The system MUST NOT
+compute the rerun share for such tasks and SHALL show it as «нет данных».
+
+#### Scenario: Источник без детализации по запускам
+
+- **WHEN** источник отдаёт токены задачи одной суммой по модели
+- **THEN** в снимке одна запись `agent_run` с `is_aggregate: true`
+- **AND** доля перезапусков по этой задаче в отчёте — «нет данных»
+
 ### Requirement: Снимок
 
 The system SHALL store each snapshot as a directory
