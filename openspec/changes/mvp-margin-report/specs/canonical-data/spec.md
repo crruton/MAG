@@ -21,15 +21,24 @@ The system SHALL accept data only as canonical entities: `project`, `task`,
 
 ### Requirement: Агрегированные запуски
 
-When a source reports token usage only per task, the adapter SHALL write one
-`agent_run` per task and model with `is_aggregate: true`. The system MUST NOT
-compute the rerun share for such tasks and SHALL show it as «нет данных».
+When a source reports token usage only per task, the adapter SHALL write
+the tokens as `agent_run` records with `is_aggregate: true`. When the source
+also lists the runs of the task, the adapter SHALL write one `agent_run` per
+run without tokens (`is_aggregate: false`) and the rerun share SHALL be
+computed from them. Without run records the system MUST NOT compute the
+rerun share and SHALL show it as «нет данных».
 
 #### Scenario: Источник без детализации по запускам
 
 - **WHEN** источник отдаёт токены задачи одной суммой по модели
 - **THEN** в снимке одна запись `agent_run` с `is_aggregate: true`
 - **AND** доля перезапусков по этой задаче в отчёте — «нет данных»
+
+#### Scenario: Токены суммой, запуски списком (Multica)
+
+- **WHEN** источник отдаёт токены задачи суммой и отдельно список из двух запусков
+- **THEN** токены записаны агрегатом, а запуски — двумя записями без токенов
+- **AND** доля перезапусков по задаче равна 1 из 2
 
 ### Requirement: Снимок
 

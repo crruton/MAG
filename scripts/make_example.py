@@ -35,6 +35,7 @@ MAG_YAML = """\
 #   multica:
 #     type: multica
 #     projects: {"<id проекта в Multica>": alpha}
+#     model: claude-sonnet-4-5      # модель для токенов без цены провайдера
 #   ci:
 #     type: ci_postgres
 #     dsn_env: MAG_CI_DSN
@@ -85,6 +86,8 @@ prices:
   # 350 000 ₽ ÷ 160 ч = 2 190 ₽/ч (слайд 8)
   - {kind: hour, key: default, rub: 2190, valid_from: 2026-01-01}
   - {kind: hour, key: qa, rub: 1800, valid_from: 2026-01-01}
+  # Курс для цены, которую посчитал провайдер (Multica: cost_usd_ticks)
+  - {kind: fx, key: USD, rub: 90, valid_from: 2026-01-01}
 """
 
 
