@@ -1,0 +1,23 @@
+# Источники. manual (projects.yaml, prices.yaml, inputs/*.csv) включён всегда.
+# Для реальных данных раскомментируйте и заполните (доступы — только переменные окружения):
+# sources:
+#   multica:
+#     type: multica
+#     projects: {"<id проекта в Multica>": alpha}
+#   ci:
+#     type: ci_postgres
+#     dsn_env: MAG_CI_DSN
+#     projects: {"group/alpha": alpha}
+drift:
+  baseline_weeks: 4
+  eval_weeks: 2
+  threshold: 1.2
+  min_sample: 20
+finops:
+  import:
+    tag_key: project
+    rules:
+      - match: {ServiceCategory: "Developer Tools"}
+        category: ci
+      - match: {ServiceCategory: Compute}
+        category: infra

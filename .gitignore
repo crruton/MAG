@@ -12,9 +12,13 @@ dist/
 htmlcov/
 
 # Реальные данные проектов, снимки и отчёты: только локально (AGENTS.md)
-workspace/
-snapshots/
-out/
+/workspace/
+/snapshots/
+/out/
+# В примере — только синтетические входы и снимок
+examples/workspace/.mag/
+examples/workspace/logs/
+examples/workspace/out/
 
 # Секреты
 .env

@@ -1,0 +1,49 @@
+-- Сгенерировано scripts/build_dashboards.py из mag.mart.MIGRATIONS — не править руками.
+
+-- миграция 1
+create schema if not exists mag;
+    create table if not exists mag.schema_version (version int primary key, applied_at timestamptz default now());
+    create table if not exists mag.dim_snapshot (
+      snapshot_date date primary key, captured_at timestamptz, published_at timestamptz default now(),
+      warnings jsonb, sources jsonb);
+    create table if not exists mag.dim_project (
+      snapshot_date date, project_id text, name text, contract text, cost_center text,
+      primary key (snapshot_date, project_id));
+    create table if not exists mag.fact_project_margin (
+      snapshot_date date, project_id text, contract text,
+      revenue numeric, revenue_label text, monthly_revenue numeric,
+      cost_tokens numeric, cost_ci numeric, cost_people numeric, cost_infra numeric,
+      cost_actual numeric, cost_label text, etc numeric, eac numeric,
+      margin numeric, margin_pct numeric, margin_label text,
+      write_off_risk numeric, pass_through numeric, drift_cost numeric,
+      interest numeric, mlr numeric, mlr_label text, open_entries int,
+      envelope numeric, envelope_limit numeric, envelope_note text,
+      rerun_share_base numeric, rerun_share_eval numeric,
+      ci_per_pr_base numeric, ci_per_pr_eval numeric,
+      primary key (snapshot_date, project_id));
+    create table if not exists mag.fact_task_cost (
+      snapshot_date date, project_id text, task_id text, title text, status text, url text,
+      closed_at date, cost_tokens numeric, cost_ci numeric, cost_people numeric,
+      cost_total numeric, cost_label text, runs int, reruns int, is_aggregate boolean,
+      is_drift boolean, pull_requests text,
+      primary key (snapshot_date, task_id));
+    create table if not exists mag.fact_week (
+      snapshot_date date, project_id text, week_start date, tasks_closed int,
+      cost_p50 numeric, cost_p95 numeric, envelope numeric, envelope_limit numeric,
+      rerun_share numeric, ci_min_per_pr numeric, is_drift boolean,
+      primary key (snapshot_date, project_id, week_start));
+    create table if not exists mag.fact_drift_entry (
+      snapshot_date date, entry_id text, project_id text, kind text, hack_class text,
+      title text, owner text, status text, is_open boolean, adr text, intent text,
+      opened_at date, expires_at date, interest numeric, principal numeric,
+      payback_months numeric, priority numeric, accrued numeric,
+      cheaper_to_fix boolean, expired boolean, severity int, severity_band text,
+      measured_cost numeric, measured_tasks int,
+      primary key (snapshot_date, entry_id));
+    create table if not exists mag.run (
+      run_id text primary key, command text, started_at timestamptz, finished_at timestamptz,
+      duration_ms int, result text, records int, error text);
+    create table if not exists mag.source_status (
+      run_id text, source text, type text, status text, records int, reason text,
+      primary key (run_id, source));
+insert into mag.schema_version (version) values (1) on conflict do nothing;

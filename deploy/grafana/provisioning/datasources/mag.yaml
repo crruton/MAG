@@ -1,0 +1,25 @@
+apiVersion: 1
+
+datasources:
+  - name: MAG PostgreSQL
+    uid: mag-pg
+    type: grafana-postgresql-datasource
+    url: postgres:5432
+    user: mag
+    isDefault: true
+    jsonData:
+      database: mag
+      sslmode: disable
+      postgresVersion: 1600
+    secureJsonData:
+      password: $MAG_PG_PASSWORD
+
+  - name: MAG Loki
+    uid: mag-loki
+    type: loki
+    url: http://loki:3100
+
+  - name: MAG VictoriaMetrics
+    uid: mag-vm
+    type: prometheus
+    url: http://victoriametrics:8428

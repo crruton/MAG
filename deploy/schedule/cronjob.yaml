@@ -1,0 +1,33 @@
+# Пример Kubernetes CronJob для MAG. Образ собирается из репозитория
+# (pip install ".[publish,s3]"); секреты — из Secret mag-env.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mag-weekly
+  labels: {app: mag}
+spec:
+  schedule: "17 5 * * 1"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: mag
+              image: registry.example/mag:0.1.0
+              command: ["/bin/sh", "-c"]
+              args:
+                - mag snapshot && mag report && mag publish &&
+                  mag export focus --s3 s3://mag-exports/k8s &&
+                  mag export units --s3 s3://mag-exports/k8s
+              envFrom:
+                - secretRef: {name: mag-env}
+              env:
+                - {name: MAG_WORKSPACE, value: /workspace}
+              volumeMounts:
+                - {name: workspace, mountPath: /workspace}
+          volumes:
+            - name: workspace
+              persistentVolumeClaim: {claimName: mag-workspace}
