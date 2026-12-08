@@ -32,7 +32,13 @@ def test_four_dashboards_with_unique_panels():
         assert len(ids) == len(set(ids)), path.name
         for item in board["panels"]:
             assert item["targets"], item["title"]
-    assert titles == {"MAG · Портфель", "MAG · Проект", "MAG · Реестр дрейфов", "MAG · Здоровье"}
+    assert titles == {
+        "MAG · Портфель",
+        "MAG · Проект",
+        "MAG · Реестр дрейфов",
+        "MAG · Здоровье",
+        "MAG · Агенты",
+    }
 
 
 def test_no_plugins_only_standard_panels():
@@ -54,6 +60,7 @@ def test_alert_rules_cover_spec():
         "mag-run-failed",
         "mag-source-down",
         "mag-missing-price",
+        "mag-margin-below-target",
     } <= uids
 
 

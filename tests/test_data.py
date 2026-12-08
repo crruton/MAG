@@ -246,3 +246,10 @@ def test_multica_unreported_runs_are_flagged(tmp_path):
     snap = load_snapshot(make_snapshot(tmp_path, {"project": [project], **data}))
     model = analysis.build(snap, {"drift": {}}, [])
     assert any("MAI-12: 1 запусков без данных" in w for w in model["warnings"])
+
+
+def test_multica_passes_run_status():
+    runs = [dict(RUNS[1], status="failed"), RUNS[0]]
+    data = multica.read({"projects": {"mp": "p"}, "model": "m"}, None, cli=multica_cli(runs=runs))
+    statuses = {r["id"]: r.get("status") for r in data["agent_run"]}
+    assert statuses["t1"] == "failed" and statuses["t2"] == "completed"

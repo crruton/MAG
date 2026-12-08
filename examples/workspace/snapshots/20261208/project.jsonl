@@ -1,2 +1,2 @@
-{"id": "alpha", "name": "Альфа (fixed price)", "contract": "fixed_price", "currency": "RUB", "price": 12000000, "etc_rub": 5000000, "started_at": "2026-10-01", "ends_at": "2027-03-31", "cost_center": "CC-DELIVERY-1"}
-{"id": "beta", "name": "Бета (T&M)", "contract": "tm", "currency": "RUB", "client_rate_per_hour": 3500, "pass_through_agent_costs": false, "cost_center": "CC-DELIVERY-2"}
+{"id": "alpha", "name": "Альфа (fixed price)", "contract": "fixed_price", "currency": "RUB", "price": 12000000, "etc_rub": 5000000, "started_at": "2026-10-01", "ends_at": "2027-03-31", "cost_center": "CC-DELIVERY-1", "target_margin": 0.25}
+{"id": "beta", "name": "Бета (T&M)", "contract": "tm", "currency": "RUB", "client_rate_per_hour": 3500, "pass_through_agent_costs": false, "cost_center": "CC-DELIVERY-2", "target_margin": 0.3}

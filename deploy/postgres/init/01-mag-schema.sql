@@ -47,3 +47,44 @@ create schema if not exists mag;
       run_id text, source text, type text, status text, records int, reason text,
       primary key (run_id, source));
 insert into mag.schema_version (version) values (1) on conflict do nothing;
+
+-- миграция 2
+alter table mag.fact_project_margin
+      add column if not exists etc_method text,
+      add column if not exists etc_manual numeric,
+      add column if not exists etc_run_rate numeric,
+      add column if not exists etc_tasks numeric,
+      add column if not exists margin_x1_2 numeric,
+      add column if not exists margin_x1_5 numeric,
+      add column if not exists target_margin numeric,
+      add column if not exists below_target boolean,
+      add column if not exists waste numeric,
+      add column if not exists waste_label text,
+      add column if not exists failed_runs int,
+      add column if not exists failed_share numeric;
+    alter table mag.fact_task_cost
+      add column if not exists failed_runs int,
+      add column if not exists waste numeric;
+insert into mag.schema_version (version) values (2) on conflict do nothing;
+
+-- миграция 3
+create table if not exists mag.fact_agent (
+      snapshot_date date, project_id text, agent text, model text,
+      tasks int, closed_tasks int, runs int, failed_runs int,
+      cost numeric, cost_label text, cost_per_closed_task numeric, waste numeric,
+      cache_hit_ratio numeric, cache_write_share numeric, hint text,
+      primary key (snapshot_date, project_id, agent, model));
+    create table if not exists mag.fact_register_health (
+      snapshot_date date, project_id text, open_entries int, fixed int, waivers int,
+      fix_rate numeric, window_months int, median_lifetime_days numeric, undated_closed int,
+      primary key (snapshot_date, project_id));
+insert into mag.schema_version (version) values (3) on conflict do nothing;
+
+-- миграция 4
+alter table mag.fact_drift_entry
+      add column if not exists interest_breakdown jsonb,
+      add column if not exists measured_monthly numeric,
+      add column if not exists calibration_ratio numeric;
+    alter table mag.fact_project_margin
+      add column if not exists calibration numeric;
+insert into mag.schema_version (version) values (4) on conflict do nothing;

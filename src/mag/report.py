@@ -34,6 +34,26 @@ def plain(value: Value | None, places: int = 2) -> str:
     return f"{value.amount:.{places}f}"
 
 
+def _breakdown(parts: dict) -> str:
+    if not parts:
+        return "—"
+    return " + ".join(f"{ch} {rub(v, label=False)}" for ch, v in parts.items())
+
+
+def _calibration(r: dict) -> str:
+    ratio = r["calibration_ratio"]
+    if ratio is None or not ratio.known:
+        return "—"
+    return f"измерено {rub(r['measured_monthly'], label=False)}/мес (×{ratio.amount:.2f})"
+
+
+def _target(p: dict) -> str:
+    if p.get("target_margin") is None:
+        return "не задана"
+    text = f"{p['target_margin'] * 100:.0f}%"
+    return f"{text} — ниже цели" if p["below_target"] else f"{text} — в норме"
+
+
 def sections(model: dict) -> list[tuple[str, list[str], list[list[str]]]]:
     """Разделы отчёта как таблицы: (заголовок, колонки, строки)."""
     out = []
@@ -49,6 +69,7 @@ def sections(model: dict) -> list[tuple[str, list[str], list[list[str]]]]:
                 "Маржа, %",
                 "Затраты на дрейф",
                 "MLR",
+                "Цель",
             ],
             [
                 [
@@ -60,6 +81,7 @@ def sections(model: dict) -> list[tuple[str, list[str], list[list[str]]]]:
                     pct(p["margin_pct"]),
                     rub(p["drift_cost"]),
                     pct(p["mlr"]),
+                    _target(p),
                 ]
                 for p in model["projects"]
             ],
@@ -105,13 +127,36 @@ def sections(model: dict) -> list[tuple[str, list[str], list[list[str]]]]:
         d = p["drift"]
         rows = [[CHANNEL[c], rub(v)] for c, v in p["costs"].items()]
         if p["contract"] == "fixed_price":
-            rows += [["ETC (оставшийся объём)", rub(p["etc"])], ["EAC", rub(p["eac"])]]
+            opts = p["etc_options"]
+            names = {
+                "manual": "вручную",
+                "run_rate": "по темпу затрат",
+                "tasks": "по открытым задачам",
+            }
+            rows += [
+                [f"ETC {names[m]}" + (" — выбран" if m == p["etc_method"] else ""), rub(opts[m])]
+                for m in ("manual", "run_rate", "tasks")
+            ]
+            rows += [
+                ["EAC", rub(p["eac"])],
+                ["Маржа, если остаток вырастет ×1,2", rub(p["margin_x1_2"])],
+                ["Маржа, если остаток вырастет ×1,5", rub(p["margin_x1_5"])],
+            ]
         else:
             rows += [
                 ["Риск списания", rub(p["write_off_risk"])],
                 ["Перевыставлено клиенту", rub(p["pass_through"])],
                 ["Деньги клиента на дрейф", rub(p.get("client_drift_money"))],
             ]
+        rows += [
+            ["Калибровка Interest: измерено / заявлено, среднее", plain(p["calibration"])],
+            ["Целевая маржа", _target(p)],
+            [
+                "Потери на неудачных запусках",
+                f"{rub(p['waste'])}; неудачных запусков {p['failed_runs']}"
+                + (f" ({plain(p['failed_share'])})" if p["failed_share"].known else ""),
+            ],
+        ]
         envelope = (
             f"{num(d['envelope'], 0)} ₽ × {d['threshold']} = {num(d['limit'], 0)} ₽"
             if d["envelope"] is not None
@@ -152,6 +197,70 @@ def sections(model: dict) -> list[tuple[str, list[str], list[list[str]]]]:
                 ],
             )
         )
+    if model.get("agents"):
+        out.append(
+            (
+                "Агенты и модели",
+                [
+                    "Проект",
+                    "Агент",
+                    "Модель",
+                    "Задач (закрыто)",
+                    "Запусков (неудачных)",
+                    "Токены",
+                    "₽ на закрытую задачу",
+                    "Потери",
+                    "Доля чтения кэша",
+                    "Запись в кэш, доля стоимости",
+                    "Подсказка",
+                ],
+                [
+                    [
+                        a["project_id"],
+                        a["agent"],
+                        a["model"],
+                        f"{a['tasks']} ({a['closed_tasks']})",
+                        f"{a['runs']} ({a['failed_runs']})",
+                        rub(a["cost"]),
+                        rub(a["cost_per_closed_task"]),
+                        rub(a["waste"], label=False),
+                        NO_DATA if a["cache_hit_ratio"] is None else f"{a['cache_hit_ratio']:.2f}",
+                        NO_DATA
+                        if a["cache_write_share"] is None
+                        else f"{a['cache_write_share'] * 100:.0f}%",
+                        a["hint"] or "",
+                    ]
+                    for a in model["agents"]
+                ],
+            )
+        )
+    out.append(
+        (
+            "Здоровье реестра",
+            [
+                "Проект",
+                "Открыто",
+                "Устранено",
+                "Исключений",
+                "Устранено за срок",
+                "Медианное время жизни, дней",
+            ],
+            [
+                [
+                    p["id"],
+                    str(h["open"]),
+                    str(h["fixed"]),
+                    str(h["waivers"]),
+                    f"{pct(h['fix_rate'])} за {h['window_months']} мес.",
+                    NO_DATA
+                    if h["median_lifetime_days"] is None
+                    else f"{h['median_lifetime_days']:.0f}",
+                ]
+                for p in model["projects"]
+                for h in [p["register_health"]]
+            ],
+        )
+    )
     out.append(
         (
             "Реестр дрейфов и хаков",
@@ -163,6 +272,8 @@ def sections(model: dict) -> list[tuple[str, list[str], list[list[str]]]]:
                 "Приоритет",
                 "Тяжесть",
                 "Измерено по задачам",
+                "Interest из частей",
+                "Калибровка",
                 "Срок",
             ],
             [
@@ -176,6 +287,8 @@ def sections(model: dict) -> list[tuple[str, list[str], list[list[str]]]]:
                     f"{rub(r['measured_cost'])} по {r['measured_tasks']} задачам"
                     if r["measured_cost"]
                     else "—",
+                    _breakdown(r["interest_breakdown"]),
+                    _calibration(r),
                     r["expires_at"] or "—",
                 ]
                 for r in model["register"]

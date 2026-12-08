@@ -192,7 +192,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select entry_id as \"Запись\", project_id as \"Проект\", kind as \"Тип\", hack_class as \"Класс\", title as \"Описание\", owner as \"Владелец\", status as \"Статус\", interest as \"Interest, ₽/мес\", principal as \"Principal\", payback_months as \"Окупаемость, мес\", accrued as \"Накоплено\", cheaper_to_fix as \"Дешевле исправить\", expired as \"Просрочено\", severity as \"Тяжесть\", severity_band as \"Уровень\", adr as \"ADR\", measured_cost as \"Измерено по задачам\" from mag.fact_drift_entry where snapshot_date = '${snapshot}'::date order by cheaper_to_fix desc, expired desc, is_open desc, priority desc"
+          "rawSql": "select entry_id as \"Запись\", project_id as \"Проект\", kind as \"Тип\", hack_class as \"Класс\", title as \"Описание\", owner as \"Владелец\", status as \"Статус\", interest as \"Interest, ₽/мес\", principal as \"Principal\", payback_months as \"Окупаемость, мес\", accrued as \"Накоплено\", cheaper_to_fix as \"Дешевле исправить\", expired as \"Просрочено\", severity as \"Тяжесть\", severity_band as \"Уровень\", adr as \"ADR\", measured_cost as \"Измерено по задачам\", interest_breakdown::text as \"Interest по каналам\", measured_monthly as \"Измерено в месяц\", calibration_ratio as \"Калибровка\" from mag.fact_drift_entry where snapshot_date = '${snapshot}'::date order by cheaper_to_fix desc, expired desc, is_open desc, priority desc"
         }
       ],
       "fieldConfig": {
@@ -272,6 +272,40 @@
         "overrides": []
       },
       "id": 7
+    },
+    {
+      "type": "table",
+      "title": "Здоровье реестра: работает ли процесс (слайд 6)",
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 6
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select project_id as \"Проект\", open_entries as \"Открыто\", fixed as \"Устранено\", waivers as \"Исключений\", fix_rate as \"Устранено за срок, доля\", window_months as \"Срок, мес.\", median_lifetime_days as \"Медианное время жизни, дней\" from mag.fact_register_health where snapshot_date = '${snapshot}'::date order by project_id"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "id": 8
     }
   ]
 }
