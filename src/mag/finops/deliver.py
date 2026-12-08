@@ -30,6 +30,10 @@ def upload(files: list[Path], target: str, client=None) -> list[str]:
         if not endpoint:
             raise RuntimeError("Не задана переменная окружения MAG_S3_ENDPOINT")
         client = boto3.client("s3", endpoint_url=endpoint)
+    try:
+        client.head_bucket(Bucket=bucket)
+    except Exception:  # noqa: BLE001 — нет bucket или нет прав на чтение: пробуем создать
+        client.create_bucket(Bucket=bucket)
     keys = []
     for file in files:
         key = f"{prefix}/{file.name}" if prefix else file.name

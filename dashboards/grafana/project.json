@@ -1,0 +1,339 @@
+{
+  "uid": "mag-project",
+  "title": "MAG · Проект",
+  "description": "Себестоимость задачи против огибающей p95, каналы затрат, переделки.",
+  "tags": [
+    "mag"
+  ],
+  "timezone": "browser",
+  "editable": false,
+  "schemaVersion": 39,
+  "version": 1,
+  "time": {
+    "from": "now-180d",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "DS_MAG",
+        "label": "Витрина",
+        "type": "datasource",
+        "query": "grafana-postgresql-datasource",
+        "current": {
+          "text": "MAG PostgreSQL",
+          "value": "mag-pg"
+        },
+        "hide": 0
+      },
+      {
+        "name": "snapshot",
+        "label": "Снимок",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "${DS_MAG}"
+        },
+        "query": "select snapshot_date::text from mag.dim_snapshot order by snapshot_date desc",
+        "definition": "select snapshot_date::text from mag.dim_snapshot order by snapshot_date desc",
+        "refresh": 1,
+        "sort": 0,
+        "hide": 0
+      },
+      {
+        "name": "project",
+        "label": "Проект",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "${DS_MAG}"
+        },
+        "query": "select project_id from mag.dim_project where snapshot_date = '${snapshot}'::date order by 1",
+        "definition": "select project_id from mag.dim_project where snapshot_date = '${snapshot}'::date order by 1",
+        "refresh": 1,
+        "sort": 0,
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Маржа",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select margin from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and project_id = '${project}'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyRUB",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "id": 1
+    },
+    {
+      "type": "stat",
+      "title": "Огибающая × порог, ₽ на задачу",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select envelope_limit from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and project_id = '${project}'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyRUB",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "id": 2
+    },
+    {
+      "type": "stat",
+      "title": "Доля перезапусков: сейчас",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select rerun_share_eval from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and project_id = '${project}'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "id": 3
+    },
+    {
+      "type": "stat",
+      "title": "Минуты CI на MR: сейчас",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select ci_per_pr_eval from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and project_id = '${project}'"
+        }
+      ],
+      "id": 4
+    },
+    {
+      "type": "timeseries",
+      "title": "Себестоимость задачи по неделям против огибающей",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 16,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select week_start::timestamp as time, cost_p95 as \"p95 недели\", cost_p50 as \"p50 недели\", envelope_limit as \"огибающая × порог\" from mag.fact_week where snapshot_date = '${snapshot}'::date and project_id = '${project}' order by 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyRUB",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "id": 5
+    },
+    {
+      "type": "piechart",
+      "title": "Каналы затрат",
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 8,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select cost_tokens as \"токены\", cost_ci as \"CI\", cost_people as \"люди\", cost_infra as \"инфраструктура\" from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and project_id = '${project}'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyRUB",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "pieType": "donut",
+        "legend": {
+          "displayMode": "table",
+          "placement": "right"
+        }
+      },
+      "id": 6
+    },
+    {
+      "type": "timeseries",
+      "title": "Доля перезапусков и минуты CI на MR",
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select week_start::timestamp as time, rerun_share as \"доля перезапусков\", ci_min_per_pr as \"минут CI на MR\" from mag.fact_week where snapshot_date = '${snapshot}'::date and project_id = '${project}' order by 1"
+        }
+      ],
+      "id": 7
+    },
+    {
+      "type": "table",
+      "title": "Задачи выше огибающей",
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_MAG}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_MAG}"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select task_id as \"Задача\", title as \"Название\", cost_total as \"Себестоимость\", cost_tokens as \"Токены\", cost_ci as \"CI\", cost_people as \"Люди\", reruns as \"Перезапуски\", pull_requests as \"PR\", url as \"Ссылка\" from mag.fact_task_cost where snapshot_date = '${snapshot}'::date and project_id = '${project}' and is_drift order by cost_total desc"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "id": 8
+    }
+  ]
+}

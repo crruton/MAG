@@ -83,9 +83,6 @@ JSON-дашборды в `dashboards/grafana/`, правила оповещен�
 
 ## Open Questions
 
-1. Есть ли в компании Grafana и PostgreSQL, куда можно писать, или
-   разворачиваем свой стенд?
-2. Какой стек логов и метрик в компании (Loki, Prometheus, VictoriaMetrics,
-   ELK, другое)?
-3. Какой инструмент FinOps и какая учётная система; в каком направлении
-   нужен обмен в первую очередь?
+Ответы владельца 08.12.2026: свой стенд Grafana и PostgreSQL, хранилище
+SeaweedFS; стек — Loki, Prometheus, VictoriaMetrics; обмен с FinOps — в обе
+стороны. Открыто: какой инструмент FinOps и какая учётная система.

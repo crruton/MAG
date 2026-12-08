@@ -129,6 +129,12 @@ def test_s3_target_parsing_and_upload(tmp_path):
     class Client:
         calls = []
 
+        def head_bucket(self, Bucket):  # noqa: N803 — имя параметра из boto3
+            raise RuntimeError("нет bucket")
+
+        def create_bucket(self, Bucket):  # noqa: N803
+            self.calls.append(("create", Bucket))
+
         def upload_file(self, path, bucket, key):
             self.calls.append((bucket, key))
 

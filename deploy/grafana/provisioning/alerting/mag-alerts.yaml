@@ -1,0 +1,293 @@
+# Сгенерировано scripts/build_dashboards.py — не править руками.
+apiVersion: 1
+groups:
+- orgId: 1
+  name: mag-business
+  folder: MAG
+  interval: 1m
+  rules:
+  - uid: mag-drift-two-weeks
+    title: Дрейф себестоимости две недели подряд
+    condition: C
+    for: 0m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: 'Себестоимость задач выше огибающей × порог две недели подряд: проект {{ $labels.project_id }}'
+    labels:
+      severity: warning
+      kind: business
+      service: mag
+    data:
+    - refId: A
+      datasourceUid: mag-pg
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        refId: A
+        format: table
+        rawQuery: true
+        editorMode: code
+        rawSql: select project_id, count(*)::float as value from ( select project_id, is_drift, row_number() over (partition by project_id order by week_start desc) as rn from mag.fact_week where snapshot_date = (select max(snapshot_date) from mag.dim_snapshot)) w where rn <= 2 and is_drift group by project_id
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 1
+  - uid: mag-mlr-high
+    title: MLR проекта выше порога
+    condition: C
+    for: 0m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: MLR проекта {{ $labels.project_id }} выше 5%
+    labels:
+      severity: warning
+      kind: business
+      service: mag
+    data:
+    - refId: A
+      datasourceUid: mag-pg
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        refId: A
+        format: table
+        rawQuery: true
+        editorMode: code
+        rawSql: select project_id, mlr::float as value from mag.fact_project_margin where snapshot_date = (select max(snapshot_date) from mag.dim_snapshot) and mlr is not null
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0.05
+  - uid: mag-waiver-expired
+    title: Просроченное исключение
+    condition: C
+    for: 0m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: 'Есть просроченные записи реестра: проект {{ $labels.project_id }}'
+    labels:
+      severity: warning
+      kind: business
+      service: mag
+    data:
+    - refId: A
+      datasourceUid: mag-pg
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        refId: A
+        format: table
+        rawQuery: true
+        editorMode: code
+        rawSql: select project_id, count(*)::float as value from mag.fact_drift_entry where snapshot_date = (select max(snapshot_date) from mag.dim_snapshot) and expired group by project_id
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: mag-hack-cheaper-to-fix
+    title: Хак дороже исправления
+    condition: C
+    for: 0m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: 'Накопленные проценты хака больше стоимости исправления: проект {{ $labels.project_id }}'
+    labels:
+      severity: warning
+      kind: business
+      service: mag
+    data:
+    - refId: A
+      datasourceUid: mag-pg
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        refId: A
+        format: table
+        rawQuery: true
+        editorMode: code
+        rawSql: select project_id, count(*)::float as value from mag.fact_drift_entry where snapshot_date = (select max(snapshot_date) from mag.dim_snapshot) and cheaper_to_fix group by project_id
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+- orgId: 1
+  name: mag-technical
+  folder: MAG
+  interval: 1m
+  rules:
+  - uid: mag-data-stale
+    title: Данные MAG устарели
+    condition: C
+    for: 0m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: 'Последний снимок старше 8 дней: дашборды показывают старые цифры'
+    labels:
+      severity: critical
+      kind: technical
+      service: mag
+    data:
+    - refId: A
+      datasourceUid: mag-pg
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        refId: A
+        format: table
+        rawQuery: true
+        editorMode: code
+        rawSql: select (current_date - max(snapshot_date))::float as value from mag.dim_snapshot
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 8
+  - uid: mag-run-failed
+    title: Запуск MAG упал
+    condition: C
+    for: 0m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: Команда {{ $labels.command }} завершилась ошибкой за последние сутки
+    labels:
+      severity: critical
+      kind: technical
+      service: mag
+    data:
+    - refId: A
+      datasourceUid: mag-pg
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        refId: A
+        format: table
+        rawQuery: true
+        editorMode: code
+        rawSql: select command, count(*)::float as value from mag.run where result <> 'ok' and finished_at > now() - interval '1 day' group by command
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: mag-source-down
+    title: Источник недоступен два запуска подряд
+    condition: C
+    for: 0m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: Источник {{ $labels.source }} недоступен два снимка подряд
+    labels:
+      severity: critical
+      kind: technical
+      service: mag
+    data:
+    - refId: A
+      datasourceUid: mag-pg
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        refId: A
+        format: table
+        rawQuery: true
+        editorMode: code
+        rawSql: select source, count(*)::float as value from ( select s.source, s.status, row_number() over (partition by s.source order by r.started_at desc) as rn from mag.source_status s join mag.run r using (run_id) where r.command = 'snapshot') x where rn <= 2 and status <> 'ok' group by source
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 1
+  - uid: mag-missing-price
+    title: Нет цены для модели или роли
+    condition: C
+    for: 0m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: В последнем снимке есть записи без цены — они не вошли в затраты
+    labels:
+      severity: warning
+      kind: technical
+      service: mag
+    data:
+    - refId: A
+      datasourceUid: mag-pg
+      relativeTimeRange:
+        from: 600
+        to: 0
+      model:
+        refId: A
+        format: table
+        rawQuery: true
+        editorMode: code
+        rawSql: select count(*)::float as value from mag.dim_snapshot, jsonb_array_elements_text(warnings) w where snapshot_date = (select max(snapshot_date) from mag.dim_snapshot) and w like 'Нет цены%'
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        type: threshold
+        expression: A
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
