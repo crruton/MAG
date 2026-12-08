@@ -44,9 +44,51 @@ def test_json_log_line_and_run_journal(tmp_path, capsys):
     assert "hunter2" not in json.dumps(journal)
 
 
-def test_no_otlp_without_env(monkeypatch):
+def test_no_otlp_without_env(monkeypatch, tmp_path):
     monkeypatch.delenv("OTEL_EXPORTER_OTLP_ENDPOINT", raising=False)
-    assert logs._otel_handler() is None
+    with logs.configure("t", tmp_path) as run:
+        assert run.otlp is None
+        run.finish("ok")
+
+
+def test_otlp_export_sends_logs_and_metrics(monkeypatch, tmp_path):
+    import http.server
+    import threading
+
+    received = {}
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+            received[self.path] = json.loads(body)
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", f"http://127.0.0.1:{server.server_port}")
+    try:
+        with logs.configure("snapshot", tmp_path) as run:
+            logging.getLogger("mag").error("сбой", extra={"error": "token=supersecret"})
+            run.records = 5
+            run.finish("ok")
+    finally:
+        server.shutdown()
+    records = received["/v1/logs"]["resourceLogs"][0]["scopeLogs"][0]["logRecords"]
+    assert {r["severityText"] for r in records} >= {"ERROR", "INFO"}
+    assert "supersecret" not in json.dumps(received)
+    metrics = received["/v1/metrics"]["resourceMetrics"][0]["scopeMetrics"][0]["metrics"]
+    assert {m["name"] for m in metrics} == {"mag_runs", "mag_run_duration_ms", "mag_run_records"}
+
+
+def test_otlp_failure_does_not_break_command(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:9")
+    with logs.configure("t", tmp_path) as run:
+        run.finish("ok")
+    assert "otlp_failed" in capsys.readouterr().err
 
 
 def _example(example_ws):

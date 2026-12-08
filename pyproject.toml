@@ -14,7 +14,6 @@ dependencies = ["PyYAML>=6"]
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
 publish = ["psycopg[binary]>=3.2"]
-otel = ["opentelemetry-sdk>=1.27", "opentelemetry-exporter-otlp-proto-http>=1.27"]
 parquet = ["pyarrow>=17"]
 s3 = ["boto3>=1.34"]
 

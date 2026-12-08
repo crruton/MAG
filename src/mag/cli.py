@@ -307,7 +307,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Ошибка: {logs.mask(str(exc))}", file=sys.stderr)
             return 1
         except Exception as exc:  # noqa: BLE001 — сбой внешней системы (S3, БД): итог в журнал
-            log.exception("необработанная ошибка", extra={"event": "command_failed"})
+            log.error(
+                "команда завершилась ошибкой",
+                extra={"event": "command_failed", "error": f"{type(exc).__name__}: {exc}"},
+            )
             run.finish("error", f"{type(exc).__name__}: {exc}")
             print(f"Ошибка: {type(exc).__name__}: {logs.mask(str(exc))}", file=sys.stderr)
             return 1

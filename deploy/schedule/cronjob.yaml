@@ -1,5 +1,5 @@
 # Пример Kubernetes CronJob для MAG. Образ собирается из репозитория
-# (pip install ".[publish,otel,s3]"); секреты — из Secret mag-env.
+# (pip install ".[publish,s3]"); секреты — из Secret mag-env.
 apiVersion: batch/v1
 kind: CronJob
 metadata:

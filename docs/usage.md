@@ -3,11 +3,12 @@
 ## Установка
 
 ```
-python -m pip install -e ".[publish,otel,s3]"   # без групп работает офлайн-отчёт
+python -m pip install -e ".[publish,s3]"   # без групп работает офлайн-отчёт
 ```
 
-Группы: `publish` — витрина PostgreSQL, `otel` — экспорт логов и метрик по
-OTLP, `s3` — выгрузка в SeaweedFS, `parquet` — FOCUS в Parquet.
+Группы: `publish` — витрина PostgreSQL, `s3` — выгрузка в SeaweedFS,
+`parquet` — FOCUS в Parquet. Экспорт логов и метрик по OTLP работает без
+дополнительных пакетов: достаточно переменной `OTEL_EXPORTER_OTLP_ENDPOINT`.
 
 ## Рабочий каталог
 
