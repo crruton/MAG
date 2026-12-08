@@ -1,6 +1,7 @@
 """Спецификация architecture-baseline."""
 
 import json
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -109,3 +110,67 @@ def test_unmapped_files_are_listed(repo):
 def test_mag_respects_its_own_boundaries(capsys):
     """MAG проверяет границы ADR-0001 на себе: этот тест и шаг CI."""
     assert main(["arch", "check", "--repo", str(ROOT)]) == 0
+
+
+def _with(repo, extra: str) -> None:
+    path = repo / arch.BASELINE
+    path.write_text(path.read_text(encoding="utf-8") + extra, encoding="utf-8")
+
+
+def test_planned_edge_passes_until_deadline_then_fails(repo):
+    arch.init(repo, ["src"])
+    write(repo / "src/app/core.py", "from app import util\nX = 1\n")
+    path = repo / arch.BASELINE
+    text = path.read_text(encoding="utf-8").replace(
+        "planned: []",
+        "planned:\n- {edge: core -> util, adr: ADR-0042, until: 2027-01-31}",
+    )
+    path.write_text(text, encoding="utf-8")
+    edges = arch.python_edges(repo, ["src"])
+    ok = arch.check(arch.load(repo), edges, today=date(2027, 1, 31))
+    assert not ok.failed and ok.planned_ok == [("core", "util")]
+    late = arch.check(arch.load(repo), edges, today=date(2027, 2, 1))
+    assert late.failed
+    text = arch.to_markdown(late, arch.load(repo))
+    assert "просроченное planned-ребро" in text and "ADR-0042" in text
+
+
+def test_planned_without_adr_is_baseline_error(repo):
+    arch.init(repo, ["src"])
+    path = repo / arch.BASELINE
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            "planned: []", "planned:\n- {edge: core -> util, until: 2027-01-31}"
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(arch.ArchError, match="adr"):
+        arch.load(repo)
+
+
+def test_accept_turns_planned_into_edge(repo):
+    arch.init(repo, ["src"])
+    write(repo / "src/app/core.py", "from app import util\nX = 1\n")
+    path = repo / arch.BASELINE
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            "planned: []", "planned:\n- {edge: core -> util, adr: ADR-0042, until: 2099-01-01}"
+        ),
+        encoding="utf-8",
+    )
+    baseline, added, _ = arch.accept(repo)
+    assert ("core", "util") in baseline.edges and baseline.planned == []
+
+
+def test_price_in_message(repo):
+    arch.init(repo, ["src"])
+    path = repo / arch.BASELINE
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            "rules: []",
+            "rules:\n- {from: adapters, to: core, mode: forbid, price_rub_month: 85800}",
+        ),
+        encoding="utf-8",
+    )
+    result = arch.check(arch.load(repo), arch.python_edges(repo, ["src"]))
+    assert "цена хака ≈ 85 800 ₽/мес" in arch.to_markdown(result, arch.load(repo))
