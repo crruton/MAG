@@ -45,10 +45,18 @@ ENTITIES: dict[str, Entity] = {
     ),
     "agent_run": Entity(
         required=("id", "task_id", "started_at", "model", "input_tokens", "output_tokens"),
-        optional=("cache_read_tokens", "cache_write_tokens", "is_rerun", "is_aggregate", "agent"),
+        optional=(
+            "cache_read_tokens",
+            "cache_write_tokens",
+            "is_rerun",
+            "is_aggregate",
+            "agent",
+            "cost_usd",
+        ),
         ints=frozenset(
             {"input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens"}
         ),
+        numbers=frozenset({"cost_usd"}),
         bools=frozenset({"is_rerun", "is_aggregate"}),
         datetimes=frozenset({"started_at"}),
     ),
@@ -76,7 +84,7 @@ ENTITIES: dict[str, Entity] = {
         numbers=frozenset({"rub"}),
         datetimes=frozenset({"valid_from"}),
         enums={
-            "kind": ("token", "ci_minute", "hour"),
+            "kind": ("token", "ci_minute", "hour", "fx"),
             "token_type": ("input", "output", "cache_read", "cache_write"),
             "label": LABELS,
         },
