@@ -6,6 +6,7 @@ import csv
 import json
 import os
 import shutil
+import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -60,10 +61,23 @@ def write_snapshot(
     (tmp / MANIFEST).write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
-    if target.exists():
-        shutil.rmtree(target)
-    os.replace(tmp, target)
+    _replace_dir(tmp, target)
     return target
+
+
+def _replace_dir(tmp: Path, target: Path, attempts: int = 8) -> None:
+    """Заменить каталог. На Windows антивирус или индексатор ненадолго держат
+    только что записанные файлы (WinError 5), поэтому — повтор с паузой."""
+    for attempt in range(attempts):
+        try:
+            if target.exists():
+                shutil.rmtree(target)
+            os.replace(tmp, target)
+            return
+        except PermissionError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(0.1 * (attempt + 1))
 
 
 def _read_jsonl(path: Path) -> list[tuple[int, dict]]:

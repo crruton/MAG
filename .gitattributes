@@ -2,3 +2,4 @@
 # Git-хуки исполняются sh: переводы строк только LF.
 scripts/hooks/** text eol=lf
 *.sh text eol=lf
+*.ps1 text eol=crlf
