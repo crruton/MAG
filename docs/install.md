@@ -12,7 +12,7 @@
 
 ```
 git clone https://github.com/crruton/MAG && cd MAG
-docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.demo.yml up -d
+docker compose -f deploy/docker-compose.demo.yml up -d
 ```
 
 Откройте http://127.0.0.1:3000 → папка **MAG**. Вход на чтение без пароля;
@@ -22,11 +22,13 @@ docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.demo.yml up
 Удалить демо вместе с данными:
 
 ```
-docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.demo.yml down -v
+docker compose -f deploy/docker-compose.demo.yml down -v
 ```
 
-Порты открыты только на 127.0.0.1. Пароли демо фиксированные: для своих
-данных используйте `deploy/.env` (способ 3 или `deploy/local.ps1`).
+Демо — отдельный проект `mag-demo`: тома основного стенда оно не трогает. Порты
+3000 и 5432 открыты только на 127.0.0.1; если их занимает основной стенд,
+сначала остановите его. Пароли демо фиксированные: для своих данных
+используйте `deploy/.env` (способ 3 или `deploy/local.ps1`).
 
 ## 2. Свои данные за час
 
