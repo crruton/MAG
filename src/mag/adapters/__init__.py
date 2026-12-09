@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import logging
 
-from mag.adapters import ci_postgres, manual, multica
+from mag.adapters import ci_postgres, claude_code, github_actions, manual, multica
 
 REGISTRY = {
     "manual": manual.read,
     "multica": multica.read,
     "ci_postgres": ci_postgres.read,
+    "claude_code": claude_code.read,
+    "github_actions": github_actions.read,
 }
 
 log = logging.getLogger("mag")

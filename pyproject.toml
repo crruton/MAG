@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mag-architecture-guide"
-version = "0.1.0"
+version = "0.2.0"
 description = "My Architecture Guide: сколько маржи проекта съедают архитектурные дрейфы"
 readme = "README.md"
 license = "MIT"

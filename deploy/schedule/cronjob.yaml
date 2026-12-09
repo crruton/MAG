@@ -1,5 +1,6 @@
-# Пример Kubernetes CronJob для MAG. Образ собирается из репозитория
-# (pip install ".[publish,s3]"); секреты — из Secret mag-env.
+# Пример Kubernetes CronJob для MAG (docs/install.md). Образ — ghcr.io/crruton/mag;
+# секреты (MAG_PG_DSN, GITHUB_TOKEN, ключи S3) — из Secret mag-env.
+# Масштаб: одно рабочее пространство — один CronJob, витрина общая.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -16,7 +17,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: mag
-              image: registry.example/mag:0.1.0
+              image: ghcr.io/crruton/mag:0.2.0
               command: ["/bin/sh", "-c"]
               args:
                 - mag snapshot && mag report && mag publish &&

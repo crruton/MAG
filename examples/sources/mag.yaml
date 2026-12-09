@@ -1,0 +1,25 @@
+# Шаблон рабочего каталога для своих данных: Claude Code + GitHub Actions.
+#   mkdir ws && cp examples/sources/*.yaml ws/
+#   замените проекты и репозитории на свои
+#   export GITHUB_TOKEN=...      # read-only токен; без него — 60 запросов в час
+#   mag snapshot -w ws && mag report -w ws
+workspace_id: my-team
+sources:
+  claude_code:
+    type: claude_code
+    paths: [~/.claude/projects]
+    since: 2026-11-01
+    projects:                  # подстрока пути рабочего каталога → id проекта
+      work/alpha: alpha
+      work/beta: beta
+    repos: {acme/alpha: alpha, acme/beta: beta}
+  github_actions:
+    type: github_actions
+    token_env: GITHUB_TOKEN
+    since: 2026-11-01
+    repos: {acme/alpha: alpha, acme/beta: beta}
+drift:
+  baseline_weeks: 2
+  eval_weeks: 1
+  threshold: 1.2
+  min_sample: 10

@@ -1,21 +1,33 @@
 # MAG — My Architecture Guide
 
-Инструмент архитектора. Показывает, сколько маржи проекта съедают архитектурные
-дрейфы в поставке, и на каких задачах это происходит.
+Показывает в рублях, сколько маржи проекта съедают архитектурные дрейфы:
+переделки, лишние токены агентов, лишние прогоны CI. И на каких задачах это
+происходит.
 
-> **Статус:** v0.1 в разработке. Работают снимок, расчёт маржи и дрейфа,
-> реестр, отчёт, витрина и дашборды Grafana, выгрузка FOCUS. Адаптер Multica
-> ещё не сверен с реальным выводом CLI (E2.1); приёмка на реальном проекте
-> впереди (E5.6).
+- **Руководителю и финансисту:** прогноз маржи и MLR по портфелю, выгрузка
+  затрат в FinOps компании в стандарте FOCUS 1.5.
+- **Архитектору:** реестр дрейфов с ценой в месяц, стоимостью исправления и
+  сроком; цена хака в комментарии к PR.
+- **Команде:** сколько стоит запрос к агенту, какие запросы выше нормы, где
+  кэш не работает.
 
-## Быстрый старт на примере
+![Портфель: прогноз маржи, затраты, дрейф (синтетический пример)](docs/img/portfolio.png)
 
-```
-python -m pip install -e .
-mag report -w examples/workspace          # отчёт в examples/workspace/out/
-```
+## Установка
 
-Дашборды Grafana на том же примере — [стенд](docs/deploy.md).
+| | Команда | Что получите |
+|---|---|---|
+| **Демо за 5 минут** (Docker) | `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.demo.yml up -d` | Grafana на http://127.0.0.1:3000 с синтетическим примером |
+| **Свои данные за час** (Python 3.11+) | `pipx install mag-architecture-guide`, затем `mag snapshot -w ws && mag report -w ws` | отчёт по журналам Claude Code и GitHub Actions |
+| **Команда платформы** | образ `ghcr.io/crruton/mag`, CronJob, внешний PostgreSQL | регулярный сбор по портфелю |
+
+Подробно, с восстановлением из резервной копии и замерами, — [docs/install.md](docs/install.md).
+Шаблон для своих данных — [examples/sources/](examples/sources/).
+
+> **Статус:** v0.2. Адаптеры Claude Code, GitHub Actions, Multica, CI-база
+> PostgreSQL и CSV проверены на реальных данных: портфель автора, 7
+> репозиториев, 126 запросов к агенту, 2 301 задание CI. Приёмка на проекте
+> с договором и бухгалтерией впереди (E5.6).
 
 ## Зачем
 
@@ -25,7 +37,7 @@ mag report -w examples/workspace          # отчёт в examples/workspace/out
 говорят, сколько они стоят и что исправлять первым. MAG отвечает на эти
 вопросы.
 
-## Как будет работать
+## Как работает
 
 ```
 источники ──► адаптеры ──► канонический слой (JSONL/CSV) ──► ядро ──► отчёт
@@ -44,16 +56,17 @@ mag report -w examples/workspace          # отчёт в examples/workspace/out
 [канонической схеме](openspec/changes/mvp-margin-report/specs/canonical-data/spec.md):
 адаптер — удобство, а не условие.
 
-| Что нужно ядру | Адаптеры v0.1 | Позже |
+| Что нужно ядру | Адаптеры | Позже |
 |---|---|---|
-| Задачи, проекты, связь с PR | Multica | Jira, YouTrack, GitLab/GitHub Issues |
-| Токены агентов по задачам, перезапуски | Multica | логи Claude Code, Codex, OTel GenAI |
-| Минуты и ресурсы CI | база аналитики CI (PostgreSQL) | GitLab CI API, GitHub Actions |
+| Задачи, проекты, связь с PR | Claude Code (запрос = задача), Multica | Jira, YouTrack, GitLab/GitHub Issues |
+| Токены агентов по задачам, перезапуски | Claude Code, Multica | Codex, OTel GenAI |
+| Минуты и ресурсы CI | GitHub Actions, база аналитики CI (PostgreSQL) | GitLab CI API |
 | Часы людей | ручной ввод, CSV | ворклоги трекера |
 | Цены | `prices.yaml` | — |
 
 ## Документы
 
+- [Установка](docs/install.md) — демо, CLI, контейнер, Kubernetes, резервная копия.
 - [Как пользоваться](docs/usage.md) — рабочий каталог, команды, источники.
 - [Стенд](docs/deploy.md) — Grafana, PostgreSQL, Loki, VictoriaMetrics, SeaweedFS.
 - [Обмен с FinOps](docs/finops-focus.md) — FOCUS, импорт счетов и финансов.

@@ -110,6 +110,48 @@ def rub_field(decimals: int = 0) -> dict:
     return {"defaults": {"unit": "currencyRUB", "decimals": decimals}, "overrides": []}
 
 
+def margin_field() -> dict:
+    """Маржа: отрицательная — красная, иначе зелёная (видно с другого конца зала)."""
+    steps = [{"color": "red", "value": None}, {"color": "green", "value": 0}]
+    return {
+        "defaults": {
+            "unit": "currencyRUB",
+            "decimals": 0,
+            "color": {"mode": "thresholds"},
+            "thresholds": {"mode": "absolute", "steps": steps},
+        },
+        "overrides": [],
+    }
+
+
+def neutral_rub() -> dict:
+    """Затраты — не тревога: нейтральный цвет вместо порога «красный от 80»."""
+    return {
+        "defaults": {
+            "unit": "currencyRUB",
+            "decimals": 0,
+            "color": {"mode": "fixed", "fixedColor": "blue"},
+        },
+        "overrides": [],
+    }
+
+
+def by_name(name: str, **props) -> dict:
+    return {
+        "matcher": {"id": "byName", "options": name},
+        "properties": [{"id": k, "value": v} for k, v in props.items()],
+    }
+
+
+def table_field(decimals: int, percents=(), counts=()) -> dict:
+    overrides = [by_name(n, unit="percentunit", decimals=1) for n in percents]
+    overrides += [by_name(n, decimals=0) for n in counts]
+    return {"defaults": {"decimals": decimals}, "overrides": overrides}
+
+
+BAR_LABELS = {"xTickLabelRotation": -30, "xTickLabelMaxLength": 28, "showValue": "auto"}
+
+
 def percent_field() -> dict:
     return {"defaults": {"unit": "percentunit", "decimals": 1}, "overrides": []}
 
@@ -126,7 +168,7 @@ def dashboard(uid: str, title: str, panels: list[dict], variables: list[dict], d
         "editable": False,
         "schemaVersion": 39,
         "version": 1,
-        "time": {"from": "now-180d", "to": "now"},
+        "time": {"from": "now-60d", "to": "now"},
         "templating": {"list": [ds_var(), *variables]},
         "panels": panels,
     }
@@ -147,7 +189,7 @@ def portfolio() -> dict:
                     f"where snapshot_date = {SNAP}"
                 )
             ],
-            fieldConfig=rub_field(),
+            fieldConfig=margin_field(),
         ),
         panel(
             "stat",
@@ -162,7 +204,7 @@ def portfolio() -> dict:
                     f"where snapshot_date = {SNAP}"
                 )
             ],
-            fieldConfig=rub_field(),
+            fieldConfig=neutral_rub(),
         ),
         panel(
             "stat",
@@ -216,7 +258,7 @@ def portfolio() -> dict:
               where m.snapshot_date = {SNAP} order by m.margin"""
                 )
             ],
-            fieldConfig={"defaults": {"decimals": 0}, "overrides": []},
+            fieldConfig=table_field(0, percents=("Маржа, доля", "MLR", "Целевая маржа")),
         ),
         panel(
             "timeseries",
@@ -285,7 +327,7 @@ def project() -> dict:
             6,
             4,
             [sql(f"select margin from mag.fact_project_margin where {where}")],
-            fieldConfig=rub_field(),
+            fieldConfig=margin_field(),
         ),
         panel(
             "stat",
@@ -331,7 +373,7 @@ def project() -> dict:
                     fmt="time_series",
                 )
             ],
-            fieldConfig=rub_field(),
+            fieldConfig=rub_field(1),
         ),
         panel(
             "piechart",
@@ -617,7 +659,11 @@ def agents() -> dict:
                 order by cost_per_closed_task desc nulls last"""
                 )
             ],
-            fieldConfig={"defaults": {"decimals": 2}, "overrides": []},
+            fieldConfig=table_field(
+                2,
+                percents=("Доля чтения кэша", "Запись в кэш, доля стоимости"),
+                counts=("Задач", "Закрыто", "Запусков", "Неудачных"),
+            ),
         ),
         panel(
             "barchart",
@@ -628,12 +674,15 @@ def agents() -> dict:
             8,
             [
                 sql(
-                    f"""select agent || ' · ' || model as "Агент", cost_per_closed_task as "₽"
+                    f"""select project_id || ' · ' || replace(agent, 'claude-code/', '')
+                || ' · ' || replace(model, 'claude-', '') as "Агент",
+                cost_per_closed_task as "₽"
                 from mag.fact_agent where {where} and cost_per_closed_task is not null
                 order by 2 desc"""
                 )
             ],
             fieldConfig=rub_field(),
+            options=BAR_LABELS,
         ),
         panel(
             "barchart",
@@ -644,13 +693,15 @@ def agents() -> dict:
             8,
             [
                 sql(
-                    f"""select agent || ' · ' || model as "Агент",
+                    f"""select project_id || ' · ' || replace(agent, 'claude-code/', '')
+                || ' · ' || replace(model, 'claude-', '') as "Агент",
                 cache_hit_ratio as "Доля чтения кэша",
                 cache_write_share as "Запись в кэш, доля стоимости"
                 from mag.fact_agent where {where} and cache_hit_ratio is not null"""
                 )
             ],
             fieldConfig=percent_field(),
+            options=BAR_LABELS,
         ),
         panel(
             "timeseries",

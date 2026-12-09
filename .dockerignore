@@ -1,0 +1,13 @@
+.git
+.venv
+venv
+workspace
+dist
+build
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+examples/workspace/.mag
+examples/workspace/logs
+examples/workspace/out
+deploy/.env

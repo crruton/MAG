@@ -22,8 +22,18 @@ $Compose = Join-Path $Deploy 'docker-compose.yml'
 $EnvFile = Join-Path $Deploy '.env'
 
 function Test-Docker {
-    docker info --format '{{.ServerVersion}}' 2>$null | Out-Null
-    return ($LASTEXITCODE -eq 0)
+    # В Windows PowerShell 5.1 stderr внешней команды при Stop становится исключением:
+    # выключенный Docker — нормальный случай, а не ошибка скрипта.
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        docker info --format '{{.ServerVersion}}' 2>$null | Out-Null
+        return ($LASTEXITCODE -eq 0)
+    } catch {
+        return $false
+    } finally {
+        $ErrorActionPreference = $previous
+    }
 }
 
 function Start-DockerDesktop {

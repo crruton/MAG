@@ -1,0 +1,37 @@
+# Демо MAG за 5 минут: витрина наполняется синтетическим примером, Grafana открыта на чтение.
+#
+#   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.demo.yml up -d
+#   открыть http://127.0.0.1:3000 → папка MAG
+#   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.demo.yml down -v
+#
+# Пароли демо фиксированные, порты открыты только на 127.0.0.1. Для своих данных — deploy/.env.
+
+services:
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${MAG_PG_PASSWORD:-mag-demo}
+
+  grafana:
+    environment:
+      MAG_PG_PASSWORD: ${MAG_PG_PASSWORD:-mag-demo}
+      GF_SECURITY_ADMIN_PASSWORD: ${MAG_GRAFANA_PASSWORD:-mag-demo}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+
+  pg-backup:
+    environment:
+      PGPASSWORD: ${MAG_PG_PASSWORD:-mag-demo}
+
+  # Одноразовая публикация примера: снимок → витрина. Повторный запуск не дублирует строки.
+  mag-demo:
+    build: {context: .., dockerfile: Dockerfile}
+    image: ghcr.io/crruton/mag:latest
+    labels: {mag.stand: "1"}
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      MAG_PG_DSN: postgresql://mag:${MAG_PG_PASSWORD:-mag-demo}@postgres:5432/mag
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - cp -r /app/examples/workspace /tmp/ws && mag publish -w /tmp/ws && echo "Демо готово, Grafana http://127.0.0.1:3000"
+    restart: "no"
