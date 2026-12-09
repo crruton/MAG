@@ -19,8 +19,8 @@
   длительность, статус, перезапуски, ключ PR; 8 параллельных запросов
   (снимок 7 репозиториев — 1 мин 45 с вместо 13 мин).
 - Шаблон рабочего каталога `examples/sources/` для Claude Code и GitHub Actions.
-- Демо одной командой `deploy/docker-compose.demo.yml`: витрина с примером,
-  Grafana на чтение без пароля; задание CI `demo` входит в `gate` (ADR-0008).
+- Демо одной командой `docker compose -f deploy/docker-compose.demo.yml up -d`:
+  отдельный проект `mag-demo`, витрина с примером, Grafana на чтение без пароля; задание CI `demo` входит в `gate` (ADR-0008).
 - Образ CLI `ghcr.io/crruton/mag` (`Dockerfile`), публикация в release workflow.
 - Стенд: `restart: unless-stopped`, healthcheck Grafana, Loki и
   VictoriaMetrics, сервис `pg-backup` — ежедневная копия витрины, 7 дней.
@@ -35,6 +35,9 @@
 
 ### Fixed
 
+- Канал Telegram: Grafana превращала подставленный из окружения id чата в
+  число, и стенд не поднимался. Значения теперь вписываются строкой:
+  `scripts/render_telegram.py` и `deploy/local.ps1`.
 - `deploy/local.ps1` падал в Windows PowerShell 5.1, если Docker Desktop
   выключен: ошибка `docker info` превращалась в исключение.
 

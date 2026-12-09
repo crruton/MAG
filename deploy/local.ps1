@@ -64,10 +64,16 @@ function Sync-Telegram {
     # Канал Telegram включается, только когда в deploy/.env заданы оба значения.
     $target = Join-Path $Deploy 'grafana/provisioning/alerting/telegram.yaml'
     $text = [System.IO.File]::ReadAllText($EnvFile)
-    $token = [regex]::Match($text, '(?m)^MAG_TELEGRAM_BOT_TOKEN=(\S+)').Success
-    $chat = [regex]::Match($text, '(?m)^MAG_TELEGRAM_CHAT_ID=(\S+)').Success
-    if ($token -and $chat) {
-        Copy-Item (Join-Path $Deploy 'grafana/optional/telegram.yaml') $target -Force
+    $token = [regex]::Match($text, '(?m)^MAG_TELEGRAM_BOT_TOKEN=(\S+)')
+    $chat = [regex]::Match($text, '(?m)^MAG_TELEGRAM_CHAT_ID=(\S+)')
+    if ($token.Success -and $chat.Success) {
+        # Значения вписываются строкой в кавычках: подстановка окружения Grafana
+        # превращает id чата в число, а Telegram-интеграция ждёт строку.
+        $quote = { param($v) '"' + ($v.Replace('\', '\\').Replace('"', '\"')) + '"' }
+        $yaml = [System.IO.File]::ReadAllText((Join-Path $Deploy 'grafana/optional/telegram.yaml'))
+        $yaml = $yaml.Replace('"__MAG_TELEGRAM_BOT_TOKEN__"', (& $quote $token.Groups[1].Value))
+        $yaml = $yaml.Replace('"__MAG_TELEGRAM_CHAT_ID__"', (& $quote $chat.Groups[1].Value))
+        [System.IO.File]::WriteAllText($target, $yaml, (New-Object System.Text.UTF8Encoding($false)))
         Write-Host 'Оповещения: канал Telegram включён.'
     } elseif (Test-Path $target) {
         Remove-Item $target -Force

@@ -17,7 +17,7 @@
 
 | | Команда | Что получите |
 |---|---|---|
-| **Демо за 5 минут** (Docker) | `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.demo.yml up -d` | Grafana на http://127.0.0.1:3000 с синтетическим примером |
+| **Демо за 5 минут** (Docker) | `docker compose -f deploy/docker-compose.demo.yml up -d` | Grafana на http://127.0.0.1:3000 с синтетическим примером |
 | **Свои данные за час** (Python 3.11+) | `pipx install mag-architecture-guide`, затем `mag snapshot -w ws && mag report -w ws` | отчёт по журналам Claude Code и GitHub Actions |
 | **Команда платформы** | образ `ghcr.io/crruton/mag`, CronJob, внешний PostgreSQL | регулярный сбор по портфелю |
 

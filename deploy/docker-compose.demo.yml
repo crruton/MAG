@@ -1,37 +1,72 @@
-# Демо MAG за 5 минут: витрина наполняется синтетическим примером, Grafana открыта на чтение.
+# Демо MAG за 5 минут: витрина с синтетическим примером и Grafana на чтение (ADR-0008).
 #
-#   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.demo.yml up -d
-#   открыть http://127.0.0.1:3000 → папка MAG
-#   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.demo.yml down -v
+#   docker compose -f deploy/docker-compose.demo.yml up -d
+#   открыть http://127.0.0.1:3000 → папка MAG (администратор: admin / mag-demo)
+#   docker compose -f deploy/docker-compose.demo.yml down -v      # удалить демо
 #
-# Пароли демо фиксированные, порты открыты только на 127.0.0.1. Для своих данных — deploy/.env.
+# Отдельный проект mag-demo: тома основного стенда не затрагиваются. Пароли
+# фиксированные, порты открыты только на 127.0.0.1. Перед запуском остановите
+# основной стенд, если он занимает порты 3000 и 5432.
+
+name: mag-demo
+
+x-labels: &labels
+  labels:
+    mag.stand: "1"
 
 services:
   postgres:
+    image: postgres:16.6
+    <<: *labels
     environment:
-      POSTGRES_PASSWORD: ${MAG_PG_PASSWORD:-mag-demo}
+      POSTGRES_DB: mag
+      POSTGRES_USER: mag
+      POSTGRES_PASSWORD: mag-demo
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - pg:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mag -d mag"]
+      interval: 5s
+      retries: 20
 
   grafana:
+    image: grafana/grafana:11.6.0
+    <<: *labels
+    depends_on:
+      postgres: {condition: service_healthy}
     environment:
-      MAG_PG_PASSWORD: ${MAG_PG_PASSWORD:-mag-demo}
-      GF_SECURITY_ADMIN_PASSWORD: ${MAG_GRAFANA_PASSWORD:-mag-demo}
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: mag-demo
+      GF_USERS_ALLOW_SIGN_UP: "false"
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
-
-  pg-backup:
-    environment:
-      PGPASSWORD: ${MAG_PG_PASSWORD:-mag-demo}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      MAG_PG_PASSWORD: mag-demo
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ../dashboards/grafana:/var/lib/grafana/dashboards/mag:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 10s
+      retries: 12
 
   # Одноразовая публикация примера: снимок → витрина. Повторный запуск не дублирует строки.
   mag-demo:
     build: {context: .., dockerfile: Dockerfile}
     image: ghcr.io/crruton/mag:latest
-    labels: {mag.stand: "1"}
+    <<: *labels
     depends_on:
       postgres: {condition: service_healthy}
     environment:
-      MAG_PG_DSN: postgresql://mag:${MAG_PG_PASSWORD:-mag-demo}@postgres:5432/mag
+      MAG_PG_DSN: postgresql://mag:mag-demo@postgres:5432/mag
     entrypoint: ["/bin/sh", "-c"]
     command:
       - cp -r /app/examples/workspace /tmp/ws && mag publish -w /tmp/ws && echo "Демо готово, Grafana http://127.0.0.1:3000"
-    restart: "no"
+
+volumes:
+  pg: {labels: {mag.stand: "1"}}
