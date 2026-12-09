@@ -10,7 +10,7 @@
   "schemaVersion": 39,
   "version": 1,
   "time": {
-    "from": "now-180d",
+    "from": "now-60d",
     "to": "now"
   },
   "templating": {
@@ -87,7 +87,88 @@
         "defaults": {
           "decimals": 2
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Доля чтения кэша"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Запись в кэш, доля стоимости"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Задач"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Закрыто"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Запусков"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Неудачных"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
       },
       "id": 1
     },
@@ -114,7 +195,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select agent || ' · ' || model as \"Агент\", cost_per_closed_task as \"₽\" from mag.fact_agent where snapshot_date = '${snapshot}'::date and workspace = '${workspace}' and cost_per_closed_task is not null order by 2 desc"
+          "rawSql": "select project_id || ' · ' || replace(agent, 'claude-code/', '') || ' · ' || replace(model, 'claude-', '') as \"Агент\", cost_per_closed_task as \"₽\" from mag.fact_agent where snapshot_date = '${snapshot}'::date and workspace = '${workspace}' and cost_per_closed_task is not null order by 2 desc"
         }
       ],
       "fieldConfig": {
@@ -123,6 +204,11 @@
           "decimals": 0
         },
         "overrides": []
+      },
+      "options": {
+        "xTickLabelRotation": -30,
+        "xTickLabelMaxLength": 28,
+        "showValue": "auto"
       },
       "id": 2
     },
@@ -149,7 +235,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select agent || ' · ' || model as \"Агент\", cache_hit_ratio as \"Доля чтения кэша\", cache_write_share as \"Запись в кэш, доля стоимости\" from mag.fact_agent where snapshot_date = '${snapshot}'::date and workspace = '${workspace}' and cache_hit_ratio is not null"
+          "rawSql": "select project_id || ' · ' || replace(agent, 'claude-code/', '') || ' · ' || replace(model, 'claude-', '') as \"Агент\", cache_hit_ratio as \"Доля чтения кэша\", cache_write_share as \"Запись в кэш, доля стоимости\" from mag.fact_agent where snapshot_date = '${snapshot}'::date and workspace = '${workspace}' and cache_hit_ratio is not null"
         }
       ],
       "fieldConfig": {
@@ -158,6 +244,11 @@
           "decimals": 1
         },
         "overrides": []
+      },
+      "options": {
+        "xTickLabelRotation": -30,
+        "xTickLabelMaxLength": 28,
+        "showValue": "auto"
       },
       "id": 3
     },

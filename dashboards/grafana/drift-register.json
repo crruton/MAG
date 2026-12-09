@@ -10,7 +10,7 @@
   "schemaVersion": 39,
   "version": 1,
   "time": {
-    "from": "now-180d",
+    "from": "now-60d",
     "to": "now"
   },
   "templating": {

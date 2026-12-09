@@ -4,6 +4,9 @@
 #   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d
 #   docker compose -f deploy/docker-compose.yml --env-file deploy/.env down -v   # всё удалить
 #
+# Демо за 5 минут (витрина сразу с примером, Grafana открыта на чтение):
+#   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.demo.yml up -d
+#
 # Все ресурсы помечены меткой mag.stand=1. Порты открыты только на 127.0.0.1.
 
 name: mag
@@ -11,6 +14,8 @@ name: mag
 x-labels: &labels
   labels:
     mag.stand: "1"
+  # Сервис поднимается сам после сбоя и после перезагрузки хоста.
+  restart: unless-stopped
 
 services:
   postgres:
@@ -51,6 +56,10 @@ services:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ../dashboards/grafana:/var/lib/grafana/dashboards/mag:ro
       - grafana:/var/lib/grafana
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 10s
+      retries: 12
 
   loki:
     image: grafana/loki:3.4.2
@@ -82,8 +91,26 @@ services:
     ports: ["127.0.0.1:8333:8333"]
     volumes: ["seaweed:/data"]
 
+  # Резервная копия витрины раз в сутки, 7 файлов по дням недели (docs/install.md).
+  pg-backup:
+    image: postgres:16.6
+    <<: *labels
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      PGPASSWORD: ${MAG_PG_PASSWORD}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        while true; do
+        pg_dump -h postgres -U mag -d mag -Fc -f /backup/mag-$$(date +%a).dump
+        && echo "backup ok $$(date -Iseconds)";
+        sleep 86400; done
+    volumes: ["pgbackup:/backup"]
+
 volumes:
   pg: {labels: {mag.stand: "1"}}
+  pgbackup: {labels: {mag.stand: "1"}}
   grafana: {labels: {mag.stand: "1"}}
   loki: {labels: {mag.stand: "1"}}
   vm: {labels: {mag.stand: "1"}}
