@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAG — My Architecture Guide</title>
+<meta name="description" content="Инструмент архитектора. Показывает, сколько маржи проекта съедают архитектурные дрейфы в поставке, и на каких задачах это происходит.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://crruton.github.io/MAG/">
+<meta property="og:type" content="website"><meta property="og:title" content="MAG — My Architecture Guide"><meta property="og:description" content="Инструмент архитектора. Показывает, сколько маржи проекта съедают архитектурные дрейфы в поставке, и на каких задачах это происходит.">
+<meta property="og:url" content="https://crruton.github.io/MAG/"><meta property="og:site_name" content="MAG"><meta property="og:locale" content="ru_RU">
+<meta property="og:image" content="https://opengraph.githubassets.com/1/crruton/MAG"><meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "MAG — My Architecture Guide", "description": "Инструмент архитектора. Показывает, сколько маржи проекта съедают архитектурные дрейфы в поставке, и на каких задачах это происходит.", "url": "https://crruton.github.io/MAG/", "codeRepository": "https://github.com/crruton/MAG", "inLanguage": "ru", "programmingLanguage": "Python", "license": "MIT", "dateModified": "2026-12-08T21:07:49Z", "author": {"@type": "Person", "name": "crruton", "url": "https://github.com/crruton"}}</script>
+<style>:root{color-scheme:light dark;--bg:#fff;--fg:#1b1f24;--mut:#57606a;--line:#d8dee4;--acc:#0b5fff;--code:#f4f6f8}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1216;--fg:#e6e9ed;--mut:#9aa4ae;--line:#2b323a;--acc:#6ea0ff;--code:#181d23}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header,main,footer{max-width:860px;margin:0 auto;padding:0 20px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:20px;padding-bottom:12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header a.brand{font-weight:700;color:var(--fg);text-decoration:none}header nav a{margin-left:14px}
+a{color:var(--acc)}.btn{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:4px 12px;text-decoration:none}
+main{padding-top:8px;padding-bottom:40px;overflow-wrap:anywhere}h1{font-size:2.1em;line-height:1.2}h2{margin-top:1.8em;border-bottom:1px solid var(--line);padding-bottom:.2em}
+pre{background:var(--code);padding:14px;border-radius:8px;overflow-x:auto;font-size:14px}code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.9em}pre code{padding:0;background:none}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+img{max-width:100%;height:auto}blockquote{margin:0;padding-left:16px;border-left:4px solid var(--line);color:var(--mut)}
+footer{border-top:1px solid var(--line);padding-top:16px;padding-bottom:32px;color:var(--mut);font-size:14px}footer a{margin-right:12px;white-space:nowrap}</style>
+</head>
+<body>
+<header><a class="brand" href="https://crruton.github.io/MAG/">MAG</a><nav><a class="btn" href="https://github.com/crruton/MAG">Исходный код на GitHub</a></nav></header>
+<main>
+<h1 id="mag-my-architecture-guide">MAG — My Architecture Guide</h1>
+<p>Инструмент архитектора. Показывает, сколько маржи проекта съедают архитектурные
+дрейфы в поставке, и на каких задачах это происходит.</p>
+<blockquote>
+<p><strong>Статус:</strong> v0.1 в разработке. Работают снимок, расчёт маржи и дрейфа,
+реестр, отчёт, витрина и дашборды Grafana, выгрузка FOCUS. Адаптер Multica
+ещё не сверен с реальным выводом CLI (E2.1); приёмка на реальном проекте
+впереди (E5.6).</p>
+</blockquote>
+<h2 id="_1">Быстрый старт на примере</h2>
+<pre><code>python -m pip install -e .
+mag report -w examples/workspace          # отчёт в examples/workspace/out/
+</code></pre>
+<p>Дашборды Grafana на том же примере — <a href="https://github.com/crruton/MAG/blob/dev/docs/deploy.md">стенд</a>.</p>
+<h2 id="_2">Зачем</h2>
+<p>Дрейф архитектуры — это не только «некрасивый код». Это деньги: переделки,
+лишние токены агентов, лишние прогоны CI. На проекте с фиксированной ценой
+каждый такой рубль вычитается из маржи. Линтеры находят нарушения, но не
+говорят, сколько они стоят и что исправлять первым. MAG отвечает на эти
+вопросы.</p>
+<h2 id="_3">Как будет работать</h2>
+<pre><code>источники ──► адаптеры ──► канонический слой (JSONL/CSV) ──► ядро ──► отчёт
+</code></pre>
+<ol>
+<li><code>mag snapshot</code> — адаптеры читают источники (только чтение) и пишут снимок
+   в каноническом формате.</li>
+<li><code>mag report</code> — офлайн-отчёт по снимку: маржа проектов, себестоимость задачи
+   и её дрейф, реестр дрейфов и хаков с процентами, MLR.</li>
+<li><code>mag publish</code> — запись в витрину PostgreSQL для дашбордов и оповещений
+   Grafana (ADR-0004).</li>
+<li><code>mag export focus</code> — выгрузка затрат в FinOps компании в стандарте FOCUS
+   1.5, <code>mag import focus</code> — импорт счетов (ADR-0006).</li>
+</ol>
+<p>Если адаптера для вашей системы нет, выгрузите CSV по
+<a href="https://github.com/crruton/MAG/blob/dev/openspec/changes/mvp-margin-report/specs/canonical-data/spec.md">канонической схеме</a>:
+адаптер — удобство, а не условие.</p>
+<table>
+<thead>
+<tr>
+<th>Что нужно ядру</th>
+<th>Адаптеры v0.1</th>
+<th>Позже</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Задачи, проекты, связь с PR</td>
+<td>Multica</td>
+<td>Jira, YouTrack, GitLab/GitHub Issues</td>
+</tr>
+<tr>
+<td>Токены агентов по задачам, перезапуски</td>
+<td>Multica</td>
+<td>логи Claude Code, Codex, OTel GenAI</td>
+</tr>
+<tr>
+<td>Минуты и ресурсы CI</td>
+<td>база аналитики CI (PostgreSQL)</td>
+<td>GitLab CI API, GitHub Actions</td>
+</tr>
+<tr>
+<td>Часы людей</td>
+<td>ручной ввод, CSV</td>
+<td>ворклоги трекера</td>
+</tr>
+<tr>
+<td>Цены</td>
+<td><code>prices.yaml</code></td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h2 id="_4">Документы</h2>
+<ul>
+<li><a href="https://github.com/crruton/MAG/blob/dev/docs/usage.md">Как пользоваться</a> — рабочий каталог, команды, источники.</li>
+<li><a href="https://github.com/crruton/MAG/blob/dev/docs/deploy.md">Стенд</a> — Grafana, PostgreSQL, Loki, VictoriaMetrics, SeaweedFS.</li>
+<li><a href="https://github.com/crruton/MAG/blob/dev/docs/finops-focus.md">Обмен с FinOps</a> — FOCUS, импорт счетов и финансов.</li>
+<li><a href="https://github.com/crruton/MAG/blob/dev/docs/PRD.md">PRD</a> — проблема, пользователи, объём v0.1, формулы.</li>
+<li><a href="https://github.com/crruton/MAG/blob/dev/docs/BACKLOG.md">Бэклог</a> — эпики E0–E14 и дорожная карта v0.1 → v1.0.</li>
+<li><a href="https://github.com/crruton/MAG/blob/dev/docs/adr/index.md">Архитектурные решения</a>.</li>
+<li><a href="https://github.com/crruton/MAG/blob/dev/docs/SUMMARY.md">Оглавление документации</a>.</li>
+<li><a href="https://github.com/crruton/MAG/blob/dev/AGENTS.md">Правила для агентов и людей</a>.</li>
+<li><a href="https://github.com/crruton/MAG/blob/dev/CHANGELOG.md">Изменения</a>.</li>
+</ul>
+<h2 id="_5">Разработка</h2>
+<p>Ветки: <code>dev</code> — разработка, <code>prod</code> — только проверенное, только через pull
+request <code>dev → prod</code> (<a href="https://github.com/crruton/MAG/blob/dev/docs/adr/0003-vetki-i-ci-geyty.md">ADR-0003</a>).</p>
+<pre><code>python -m pip install -e &quot;.[dev]&quot;
+python scripts/install_hooks.py        # запрет push в prod
+python -m ruff check . &amp;&amp; python -m ruff format --check .
+python -m pytest -q
+python scripts/check_docs.py
+openspec validate --all --strict
+</code></pre>
+<h2 id="_6">Лицензия</h2>
+<p><a href="https://github.com/crruton/MAG/blob/dev/LICENSE">MIT</a>.</p>
+</main>
+<footer>Другие проекты: <a href="https://crruton.github.io/MAI/">MAI</a> <a href="https://crruton.github.io/MAN/">MAN</a> <a href="https://crruton.github.io/agentic-runners/">agentic-runners</a> <a href="https://crruton.github.io/ai_eval/">ai_eval</a> <a href="https://crruton.github.io/MAH/">MAH</a> <a href="https://crruton.github.io/MAS/">MAS</a> <a href="https://crruton.github.io/MAV/">MAV</a> <a href="https://crruton.github.io/MCP/">MCP</a> · <a href="https://github.com/crruton">github.com/crruton</a></footer>
+</body>
+</html>
