@@ -112,16 +112,32 @@ jobs:
     needs: build
     if: vars.PYPI_PUBLISH == 'true'
     runs-on: ubuntu-latest
-    # Окружение не задано намеренно: в издателе PyPI среда указана как «Любая».
-    # Если среда в workflow и в издателе расходятся, PyPI отвечает 403
-    # «OIDC scoped token is not valid for project».
+    # Среда должна совпадать с полем Environment в издателе PyPI, иначе PyPI
+    # отвечает 403 «OIDC scoped token is not valid for project».
+    environment: pypi
     permissions:
       id-token: write
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: dist
+      # Версия уже может быть на PyPI: тогда повторная загрузка упадёт с
+      # «File already exists». Проверяем и пропускаем публикацию.
+      - name: Проверить, не опубликована ли версия
+        id: check
+        run: |
+          version="${RELEASE_TAG#v}"
+          code=$(curl -s -o /dev/null -w "%{http_code}" \
+            "https://pypi.org/pypi/mag-architecture-guide/$version/json")
+          echo "PyPI отвечает $code для версии $version"
+          if [ "$code" = "200" ]; then
+            echo "Уже опубликовано — пропускаю загрузку."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: pypa/gh-action-pypi-publish@release/v1
+        if: steps.check.outputs.skip != 'true'
         with:
           packages-dir: dist/
 
