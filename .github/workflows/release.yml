@@ -10,31 +10,59 @@ name: release
 on:
   push:
     tags: ["v*"]
+  # Ручной запуск по уже существующему тегу: повтор старого запуска берёт
+  # прежнюю версию workflow и не видит исправлений.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Существующий тег релиза, например v0.2.0"
+        required: true
 
 permissions:
   contents: read
+
+env:
+  # При push по тегу — сам тег; при ручном запуске — введённый тег.
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
       - name: Версия тега совпадает с версией пакета
         run: |
-          tag="${GITHUB_REF_NAME#v}"
+          tag="${RELEASE_TAG#v}"
           pkg=$(python -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
           test "$tag" = "$pkg" || { echo "Тег $tag, а в pyproject.toml $pkg" >&2; exit 1; }
+          echo "Тег и версия совпадают: $pkg"
       - run: python -m pip install -e ".[dev]" build
       - run: python -m pytest -q
       - run: python -m build
+      - name: Имя и версия пакета в собранных файлах
+        run: |
+          python - <<'PY'
+          import glob, zipfile
+          wheels = glob.glob("dist/*.whl")
+          if not wheels:
+              raise SystemExit("wheel не собран")
+          with zipfile.ZipFile(wheels[0]) as zf:
+              meta = [n for n in zf.namelist() if n.endswith(".dist-info/METADATA")][0]
+              for line in zf.read(meta).decode("utf-8").splitlines()[:6]:
+                  if line.startswith(("Name:", "Version:")):
+                      print("пакет:", line)
+          print("Имя в METADATA должно совпадать с PyPI Project Name в издателе.")
+          PY
       - name: Заметки к релизу из CHANGELOG
         run: |
           python - <<'PY'
           import os, re
-          version = os.environ["GITHUB_REF_NAME"].lstrip("v")
+          version = os.environ["RELEASE_TAG"].lstrip("v")
           text = open("CHANGELOG.md", encoding="utf-8").read()
           m = re.search(rf"^## \[{re.escape(version)}\].*?$(.*?)(?=^## \[|\Z)", text, re.M | re.S)
           if not m:
@@ -63,19 +91,19 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Релиз $GITHUB_REF_NAME уже есть — обновляю."
-            gh release edit "$GITHUB_REF_NAME" \
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Релиз $RELEASE_TAG уже есть — обновляю."
+            gh release edit "$RELEASE_TAG" \
               --repo "$GITHUB_REPOSITORY" \
-              --title "MAG $GITHUB_REF_NAME" \
+              --title "MAG $RELEASE_TAG" \
               --notes-file release-notes.md
-            gh release upload "$GITHUB_REF_NAME" dist/* \
+            gh release upload "$RELEASE_TAG" dist/* \
               --repo "$GITHUB_REPOSITORY" \
               --clobber
           else
-            gh release create "$GITHUB_REF_NAME" dist/* \
+            gh release create "$RELEASE_TAG" dist/* \
               --repo "$GITHUB_REPOSITORY" \
-              --title "MAG $GITHUB_REF_NAME" \
+              --title "MAG $RELEASE_TAG" \
               --notes-file release-notes.md \
               --verify-tag
           fi
@@ -113,5 +141,5 @@ jobs:
           context: .
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/mag:${{ github.ref_name }}
+            ghcr.io/${{ github.repository_owner }}/mag:${{ env.RELEASE_TAG }}
             ghcr.io/${{ github.repository_owner }}/mag:latest

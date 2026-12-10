@@ -12,6 +12,15 @@
   пакета (`gh release edit` + `gh release upload --clobber`), а не вызывает
   `gh release create`.
 
+### Added
+
+- `release.yml`: ручной запуск `workflow_dispatch` с параметром `tag`. Нужен,
+  чтобы повторить релиз по уже существующему тегу: «Re-run» старого запуска
+  берёт прежнюю версию workflow и не видит исправлений. Тег из параметра
+  попадает в `RELEASE_TAG` и используется вместо `GITHUB_REF_NAME`.
+- `release.yml`: шаг печатает `Name` и `Version` из METADATA собранного wheel —
+  чтобы имя пакета можно было сверить с полем PyPI Project Name в издателе.
+
 ### Changed
 
 - История веток очищена от трейлеров `Co-Authored-By`, которые добавляли
