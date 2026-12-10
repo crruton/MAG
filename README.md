@@ -1,4 +1,4 @@
-# MAG — My Architecture Guide
+# MAG - My Architecture Guide
 
 Показывает в рублях, сколько маржи проекта съедают архитектурные дрейфы:
 переделки, лишние токены агентов, лишние прогоны CI. И на каких задачах это
@@ -21,7 +21,7 @@
 | **Свои данные за час** (Python 3.11+) | `pipx install mag-architecture-guide`, затем `mag snapshot -w ws && mag report -w ws` | отчёт по журналам Claude Code и GitHub Actions |
 | **Команда платформы** | образ `ghcr.io/crruton/mag`, CronJob, внешний PostgreSQL | регулярный сбор по портфелю |
 
-Подробно, с восстановлением из резервной копии и замерами, — [docs/install.md](docs/install.md).
+Подробно, с восстановлением из резервной копии и замерами, - [docs/install.md](docs/install.md).
 Шаблон для своих данных — [examples/sources/](examples/sources/).
 
 > **Статус:** v0.2. Адаптеры Claude Code, GitHub Actions, Multica, CI-база
@@ -43,14 +43,14 @@
 источники ──► адаптеры ──► канонический слой (JSONL/CSV) ──► ядро ──► отчёт
 ```
 
-1. `mag snapshot` — адаптеры читают источники (только чтение) и пишут снимок
+1. `mag snapshot` - адаптеры читают источники (только чтение) и пишут снимок
    в каноническом формате.
-2. `mag report` — офлайн-отчёт по снимку: маржа проектов, себестоимость задачи
+2. `mag report` - офлайн-отчёт по снимку: маржа проектов, себестоимость задачи
    и её дрейф, реестр дрейфов и хаков с процентами, MLR.
-3. `mag publish` — запись в витрину PostgreSQL для дашбордов и оповещений
+3. `mag publish` - запись в витрину PostgreSQL для дашбордов и оповещений
    Grafana (ADR-0004).
-4. `mag export focus` — выгрузка затрат в FinOps компании в стандарте FOCUS
-   1.5, `mag import focus` — импорт счетов (ADR-0006).
+4. `mag export focus` - выгрузка затрат в FinOps компании в стандарте FOCUS
+   1.5, `mag import focus` - импорт счетов (ADR-0006).
 
 Если адаптера для вашей системы нет, выгрузите CSV по
 [канонической схеме](openspec/changes/mvp-margin-report/specs/canonical-data/spec.md):
@@ -62,16 +62,16 @@
 | Токены агентов по задачам, перезапуски | Claude Code, Multica | Codex, OTel GenAI |
 | Минуты и ресурсы CI | GitHub Actions, база аналитики CI (PostgreSQL) | GitLab CI API |
 | Часы людей | ручной ввод, CSV | ворклоги трекера |
-| Цены | `prices.yaml` | — |
+| Цены | `prices.yaml` | - |
 
 ## Документы
 
-- [Установка](docs/install.md) — демо, CLI, контейнер, Kubernetes, резервная копия.
-- [Как пользоваться](docs/usage.md) — рабочий каталог, команды, источники.
-- [Стенд](docs/deploy.md) — Grafana, PostgreSQL, Loki, VictoriaMetrics, SeaweedFS.
-- [Обмен с FinOps](docs/finops-focus.md) — FOCUS, импорт счетов и финансов.
-- [PRD](docs/PRD.md) — проблема, пользователи, объём v0.1, формулы.
-- [Бэклог](docs/BACKLOG.md) — эпики E0–E14 и дорожная карта v0.1 → v1.0.
+- [Установка](docs/install.md) - демо, CLI, контейнер, Kubernetes, резервная копия.
+- [Как пользоваться](docs/usage.md) - рабочий каталог, команды, источники.
+- [Стенд](docs/deploy.md) - Grafana, PostgreSQL, Loki, VictoriaMetrics, SeaweedFS.
+- [Обмен с FinOps](docs/finops-focus.md) - FOCUS, импорт счетов и финансов.
+- [PRD](docs/PRD.md) - проблема, пользователи, объём v0.1, формулы.
+- [Бэклог](docs/BACKLOG.md) - эпики E0–E14 и дорожная карта v0.1 → v1.0.
 - [Архитектурные решения](docs/adr/index.md).
 - [Оглавление документации](docs/SUMMARY.md).
 - [Правила для агентов и людей](AGENTS.md).
@@ -79,7 +79,7 @@
 
 ## Разработка
 
-Ветки: `dev` — разработка, `prod` — только проверенное, только через pull
+Ветки: `dev` - разработка, `prod` - только проверенное, только через pull
 request `dev → prod` ([ADR-0003](docs/adr/0003-vetki-i-ci-geyty.md)).
 
 ```
