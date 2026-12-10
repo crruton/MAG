@@ -1,3 +1,4 @@
 # Ложное срабатывание: открытый пароль демо-стенда mag-demo (docs/install.md) в шаге CI
-# коммита d775c26; шаг переписан без учётных данных в 85f43e3.
-d775c26933b0a97ffc27ac39e332a5bca8d7e37f:.github/workflows/ci.yml:curl-auth-user:189
+# коммита 59dd041; шаг переписан без учётных данных в 859dcb8.
+# Хеши пересчитаны после чистки трейлеров (ADR-0009): до неё это были d775c26 и 85f43e3.
+59dd0411d1cb665a4c96b9c5b90f95563af10fce:.github/workflows/ci.yml:curl-auth-user:189
