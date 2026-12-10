@@ -1,0 +1,23 @@
+# Шаблон канала оповещений Telegram (E22.3). Не копируйте его как есть:
+# deploy/local.ps1 или scripts/render_telegram.py вписывают значения
+# MAG_TELEGRAM_BOT_TOKEN и MAG_TELEGRAM_CHAT_ID строками и кладут результат в
+# provisioning/alerting/ (файл исключён из git). Подстановку окружения Grafana
+# здесь не используем: она превращает id чата в число, а интеграция ждёт строку.
+apiVersion: 1
+contactPoints:
+  - orgId: 1
+    name: mag-telegram
+    receivers:
+      - uid: mag-telegram
+        type: telegram
+        settings:
+          bottoken: "__MAG_TELEGRAM_BOT_TOKEN__"
+          chatid: "__MAG_TELEGRAM_CHAT_ID__"
+        disableResolveMessage: false
+policies:
+  - orgId: 1
+    receiver: mag-telegram
+    group_by: ["grafana_folder", "alertname"]
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 12h

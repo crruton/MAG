@@ -20,7 +20,13 @@ FAILED = {"failed", "error", "cancelled", "timeout"}
 OPEN_EXCLUDED = {"done", "cancelled"}
 ETC_METHODS = ("manual", "run_rate", "tasks")
 # Какой канал затрат пропадает, если источник этого типа недоступен.
-SOURCE_CHANNEL = {"multica": "tokens", "ci_postgres": "ci", "manual": "people"}
+SOURCE_CHANNEL = {
+    "multica": "tokens",
+    "claude_code": "tokens",
+    "ci_postgres": "ci",
+    "github_actions": "ci",
+    "manual": "people",
+}
 
 
 def percentile(values: list[Decimal], q: float) -> Decimal | None:

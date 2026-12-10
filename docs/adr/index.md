@@ -13,3 +13,5 @@
 | [ADR-0004](0004-vitrina-postgres-i-grafana.md) | APPROVED | Витрина PostgreSQL, `mag publish`, дашборды и оповещения Grafana как код; заменяет часть ADR-0002 | `src/mag/**`, `deploy/**`, `dashboards/**` |
 | [ADR-0005](0005-logirovanie-i-monitoring.md) | APPROVED | JSON-логи с маскированием, журнал запусков в витрине, оповещения о тишине, необязательный OTLP | `src/mag/**`, `deploy/**`, `dashboards/**` |
 | [ADR-0006](0006-konnektory-finops-focus.md) | APPROVED | Обмен с FinOps через стандарт FOCUS: экспорт затрат и unit-метрик, импорт счетов и финансов, центры затрат | `src/mag/finops/**`, `src/mag/adapters/**`, `examples/**` |
+| [ADR-0008](0008-sposoby-postavki.md) | APPROVED | Три способа установки: демо-профиль compose, PyPI, образ GHCR; отказоустойчивость стенда | `Dockerfile`, `deploy/**`, `.github/workflows/release.yml`, `docs/install.md` |
+| [ADR-0007](0007-mcp-server-bez-sdk.md) | APPROVED | MAG как MCP-сервер на stdio без SDK: пять инструментов только на чтение | `src/mag/mcp_server.py`, `src/mag/cli.py` |

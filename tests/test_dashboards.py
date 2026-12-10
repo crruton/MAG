@@ -84,6 +84,7 @@ MAY_BE_EMPTY = {"portfolio: Предупреждения снимка"}
 
 def substitute(sql: str, snapshot: str) -> str:
     sql = sql.replace("${snapshot}", snapshot).replace("${project}", "alpha")
+    sql = sql.replace("${workspace}", "default")
     assert not re.search(r"\$\{?\w", sql), sql
     return sql
 

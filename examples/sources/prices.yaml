@@ -1,0 +1,21 @@
+# Цены моделей — справочник Anthropic, $ за 1 млн токенов: Opus 5.5 — 4 / 20 / чтение кэша 0,20;
+# Sonnet 5.5 — 2 / 10 / 0,10; Haiku 5.5 — 0,10 / 0,50. Запись в кэш ×1,25 — допущение.
+# Минута CI — прайс GitHub для приватных репозиториев. Курс — замените на курс компании.
+prices:
+  - {kind: fx, key: USD, rub: 90, valid_from: 2026-01-01, label: допущение}
+  - {kind: token, key: claude-opus-5-5, token_type: input, rub: 360, valid_from: 2026-01-01}
+  - {kind: token, key: claude-opus-5-5, token_type: output, rub: 1800, valid_from: 2026-01-01}
+  - {kind: token, key: claude-opus-5-5, token_type: cache_read, rub: 18, valid_from: 2026-01-01}
+  - {kind: token, key: claude-opus-5-5, token_type: cache_write, rub: 450, valid_from: 2026-01-01, label: допущение}
+  - {kind: token, key: claude-sonnet-5-5, token_type: input, rub: 180, valid_from: 2026-01-01}
+  - {kind: token, key: claude-sonnet-5-5, token_type: output, rub: 900, valid_from: 2026-01-01}
+  - {kind: token, key: claude-sonnet-5-5, token_type: cache_read, rub: 9, valid_from: 2026-01-01}
+  - {kind: token, key: claude-sonnet-5-5, token_type: cache_write, rub: 225, valid_from: 2026-01-01, label: допущение}
+  - {kind: token, key: claude-haiku-5-5, token_type: input, rub: 9, valid_from: 2026-01-01}
+  - {kind: token, key: claude-haiku-5-5, token_type: output, rub: 45, valid_from: 2026-01-01}
+  - {kind: token, key: claude-haiku-5-5, token_type: cache_read, rub: 0.9, valid_from: 2026-01-01, label: допущение}
+  - {kind: token, key: claude-haiku-5-5, token_type: cache_write, rub: 11.25, valid_from: 2026-01-01, label: допущение}
+  - {kind: ci_minute, key: default, rub: 0.72, valid_from: 2026-01-01, label: допущение}
+  - {kind: ci_minute, key: windows-latest, rub: 1.44, valid_from: 2026-01-01, label: допущение}
+  - {kind: ci_minute, key: macos-latest, rub: 7.2, valid_from: 2026-01-01, label: допущение}
+  - {kind: hour, key: default, rub: 2190, valid_from: 2026-01-01, label: допущение}

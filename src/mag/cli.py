@@ -90,7 +90,7 @@ def cmd_publish(args, ws, run) -> None:
         raise CommandError(f"Не задана переменная окружения {args.dsn_env} (строка подключения)")
     snap, model = _model(args, ws)
     runs = logs.read_runs(ws.logs)
-    counts = mart.publish(model, runs, dsn)
+    counts = mart.publish(model, runs, dsn, workspace=ws.workspace_id)
     run.records = sum(counts.values())
     print(
         f"Витрина: снимок {model['snapshot_date']} — "
@@ -217,6 +217,49 @@ def cmd_import_finance(args, ws, run) -> None:
     print(f"Импорт финансов: {count} строк")
 
 
+def cmd_arch(args) -> int:
+    """Архитектурный храповик: не требует рабочего каталога MAG."""
+    from mag import arch
+
+    repo = Path(args.repo)
+    edges_file = Path(args.edges) if getattr(args, "edges", None) else None
+    try:
+        if args.what == "init":
+            baseline = arch.init(repo, args.roots, force=args.force, edges_file=edges_file)
+            print(
+                f"{arch.BASELINE}: элементов {len(baseline.elements)}, "
+                f"рёбер заморожено {len(baseline.edges)}"
+            )
+            return 0
+        if args.what == "accept":
+            _, added, removed = arch.accept(repo, edges_file)
+            print(f"Принято рёбер: {len(added)}, удалено: {len(removed)}")
+            for a, b in added:
+                print(f"  + {a} -> {b}")
+            for a, b in removed:
+                print(f"  - {a} -> {b}")
+            return 0
+        baseline = arch.load(repo)
+        file_edges = (
+            arch.json_edges(edges_file) if edges_file else arch.python_edges(repo, baseline.roots)
+        )
+        result = arch.check(baseline, file_edges)
+        text = arch.to_json(result) if args.format == "json" else arch.to_markdown(result, baseline)
+        if args.out:
+            Path(args.out).write_text(text, encoding="utf-8")
+        print(text)
+        return 1 if result.failed else 0
+    except arch.ArchError as exc:
+        print(f"Ошибка: {exc}", file=sys.stderr)
+        return 2
+
+
+def cmd_mcp(args, ws, run) -> None:
+    from mag import mcp_server
+
+    mcp_server.serve(ws.root)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="mag",
@@ -267,6 +310,23 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.set_defaults(func=cmd_export_units, name="export units")
 
+    archp = sub.add_parser("arch", help="архитектурный храповик: baseline, правила, EdgeDrift")
+    arch_sub = archp.add_subparsers(dest="what")
+    arch_common = argparse.ArgumentParser(add_help=False)
+    arch_common.add_argument("--repo", default=".", help="корень проверяемого репозитория")
+    arch_common.add_argument("--edges", help="JSON рёбер (dependency-cruiser или [{from, to}])")
+    p = arch_sub.add_parser("init", parents=[arch_common], help="заморозить текущий граф")
+    p.add_argument("--roots", nargs="+", default=["src"], help="каталоги исходников")
+    p.add_argument("--force", action="store_true")
+    p = arch_sub.add_parser("check", parents=[arch_common], help="проверить граф против baseline")
+    p.add_argument("--format", choices=("md", "json"), default="md")
+    p.add_argument("--out", help="записать отчёт в файл")
+    arch_sub.add_parser("accept", parents=[arch_common], help="принять текущий граф")
+    archp.set_defaults(arch=True)
+
+    p = sub.add_parser("mcp", parents=[common], help="MCP-сервер на stdio для Claude Code")
+    p.set_defaults(func=cmd_mcp, name="mcp")
+
     imp = sub.add_parser("import", help="импорт из FinOps и учётной системы")
     imp_sub = imp.add_subparsers(dest="what")
     p = imp_sub.add_parser("focus", parents=[common], help="счёт FOCUS → затраты по проектам")
@@ -283,6 +343,10 @@ def main(argv: list[str] | None = None) -> int:
     _utf8_streams()
     parser = build_parser()
     args = parser.parse_args(argv)
+    if getattr(args, "arch", False):
+        if not args.what:
+            parser.parse_args(["arch", "--help"])
+        return cmd_arch(args)
     if not getattr(args, "func", None):
         parser.print_help()
         return 0

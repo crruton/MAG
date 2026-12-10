@@ -22,8 +22,18 @@ $Compose = Join-Path $Deploy 'docker-compose.yml'
 $EnvFile = Join-Path $Deploy '.env'
 
 function Test-Docker {
-    docker info --format '{{.ServerVersion}}' 2>$null | Out-Null
-    return ($LASTEXITCODE -eq 0)
+    # В Windows PowerShell 5.1 stderr внешней команды при Stop становится исключением:
+    # выключенный Docker — нормальный случай, а не ошибка скрипта.
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        docker info --format '{{.ServerVersion}}' 2>$null | Out-Null
+        return ($LASTEXITCODE -eq 0)
+    } catch {
+        return $false
+    } finally {
+        $ErrorActionPreference = $previous
+    }
 }
 
 function Start-DockerDesktop {
@@ -50,6 +60,27 @@ function Initialize-EnvFile {
     Write-Host "Создан $EnvFile с новыми паролями (в git не попадает)."
 }
 
+function Sync-Telegram {
+    # Канал Telegram включается, только когда в deploy/.env заданы оба значения.
+    $target = Join-Path $Deploy 'grafana/provisioning/alerting/telegram.yaml'
+    $text = [System.IO.File]::ReadAllText($EnvFile)
+    $token = [regex]::Match($text, '(?m)^MAG_TELEGRAM_BOT_TOKEN=(\S+)')
+    $chat = [regex]::Match($text, '(?m)^MAG_TELEGRAM_CHAT_ID=(\S+)')
+    if ($token.Success -and $chat.Success) {
+        # Значения вписываются строкой в кавычках: подстановка окружения Grafana
+        # превращает id чата в число, а Telegram-интеграция ждёт строку.
+        $quote = { param($v) '"' + ($v.Replace('\', '\\').Replace('"', '\"')) + '"' }
+        $yaml = [System.IO.File]::ReadAllText((Join-Path $Deploy 'grafana/optional/telegram.yaml'))
+        $yaml = $yaml.Replace('"__MAG_TELEGRAM_BOT_TOKEN__"', (& $quote $token.Groups[1].Value))
+        $yaml = $yaml.Replace('"__MAG_TELEGRAM_CHAT_ID__"', (& $quote $chat.Groups[1].Value))
+        [System.IO.File]::WriteAllText($target, $yaml, (New-Object System.Text.UTF8Encoding($false)))
+        Write-Host 'Оповещения: канал Telegram включён.'
+    } elseif (Test-Path $target) {
+        Remove-Item $target -Force
+        Write-Host 'Оповещения: канал Telegram выключен (нет значений в deploy/.env).'
+    }
+}
+
 function Wait-Url([string]$Name, [string]$Url) {
     for ($i = 0; $i -lt 60; $i++) {
         try {
@@ -74,6 +105,7 @@ switch ($Action) {
     'up' {
         Start-DockerDesktop
         Initialize-EnvFile
+        Sync-Telegram
         if ($MulticaDir) {
             Write-Host 'Multica...'
             Invoke-Multica @('up', '-d')

@@ -10,7 +10,7 @@
   "schemaVersion": 39,
   "version": 1,
   "time": {
-    "from": "now-180d",
+    "from": "now-60d",
     "to": "now"
   },
   "templating": {
@@ -27,6 +27,20 @@
         "hide": 0
       },
       {
+        "name": "workspace",
+        "label": "Рабочий каталог",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "${DS_MAG}"
+        },
+        "query": "select distinct workspace from mag.dim_snapshot order by 1",
+        "definition": "select distinct workspace from mag.dim_snapshot order by 1",
+        "refresh": 1,
+        "sort": 0,
+        "hide": 0
+      },
+      {
         "name": "snapshot",
         "label": "Снимок",
         "type": "query",
@@ -34,8 +48,8 @@
           "type": "grafana-postgresql-datasource",
           "uid": "${DS_MAG}"
         },
-        "query": "select snapshot_date::text from mag.dim_snapshot order by snapshot_date desc",
-        "definition": "select snapshot_date::text from mag.dim_snapshot order by snapshot_date desc",
+        "query": "select snapshot_date::text from mag.dim_snapshot where workspace = '${workspace}' order by snapshot_date desc",
+        "definition": "select snapshot_date::text from mag.dim_snapshot where workspace = '${workspace}' order by snapshot_date desc",
         "refresh": 1,
         "sort": 0,
         "hide": 0
@@ -66,7 +80,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select count(*) filter (where cheaper_to_fix) from mag.fact_drift_entry where snapshot_date = '${snapshot}'::date"
+          "rawSql": "select count(*) filter (where cheaper_to_fix) from mag.fact_drift_entry where snapshot_date = '${snapshot}'::date and workspace = '${workspace}'"
         }
       ],
       "id": 1
@@ -94,7 +108,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select count(*) filter (where expired) from mag.fact_drift_entry where snapshot_date = '${snapshot}'::date"
+          "rawSql": "select count(*) filter (where expired) from mag.fact_drift_entry where snapshot_date = '${snapshot}'::date and workspace = '${workspace}'"
         }
       ],
       "id": 2
@@ -122,7 +136,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select sum(interest) filter (where is_open) from mag.fact_drift_entry where snapshot_date = '${snapshot}'::date"
+          "rawSql": "select sum(interest) filter (where is_open) from mag.fact_drift_entry where snapshot_date = '${snapshot}'::date and workspace = '${workspace}'"
         }
       ],
       "fieldConfig": {
@@ -157,7 +171,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select sum(accrued) filter (where is_open) from mag.fact_drift_entry where snapshot_date = '${snapshot}'::date"
+          "rawSql": "select sum(accrued) filter (where is_open) from mag.fact_drift_entry where snapshot_date = '${snapshot}'::date and workspace = '${workspace}'"
         }
       ],
       "fieldConfig": {
@@ -192,7 +206,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select entry_id as \"Запись\", project_id as \"Проект\", kind as \"Тип\", hack_class as \"Класс\", title as \"Описание\", owner as \"Владелец\", status as \"Статус\", interest as \"Interest, ₽/мес\", principal as \"Principal\", payback_months as \"Окупаемость, мес\", accrued as \"Накоплено\", cheaper_to_fix as \"Дешевле исправить\", expired as \"Просрочено\", severity as \"Тяжесть\", severity_band as \"Уровень\", adr as \"ADR\", measured_cost as \"Измерено по задачам\", interest_breakdown::text as \"Interest по каналам\", measured_monthly as \"Измерено в месяц\", calibration_ratio as \"Калибровка\" from mag.fact_drift_entry where snapshot_date = '${snapshot}'::date order by cheaper_to_fix desc, expired desc, is_open desc, priority desc"
+          "rawSql": "select entry_id as \"Запись\", project_id as \"Проект\", kind as \"Тип\", hack_class as \"Класс\", title as \"Описание\", owner as \"Владелец\", status as \"Статус\", interest as \"Interest, ₽/мес\", principal as \"Principal\", payback_months as \"Окупаемость, мес\", accrued as \"Накоплено\", cheaper_to_fix as \"Дешевле исправить\", expired as \"Просрочено\", severity as \"Тяжесть\", severity_band as \"Уровень\", adr as \"ADR\", measured_cost as \"Измерено по задачам\", interest_breakdown::text as \"Interest по каналам\", measured_monthly as \"Измерено в месяц\", calibration_ratio as \"Калибровка\" from mag.fact_drift_entry where snapshot_date = '${snapshot}'::date and workspace = '${workspace}' order by cheaper_to_fix desc, expired desc, is_open desc, priority desc"
         }
       ],
       "fieldConfig": {
@@ -226,7 +240,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select coalesce(hack_class, kind) as \"Класс\", sum(interest) as \"₽/мес\" from mag.fact_drift_entry where snapshot_date = '${snapshot}'::date and is_open group by 1 order by 2 desc"
+          "rawSql": "select coalesce(hack_class, kind) as \"Класс\", sum(interest) as \"₽/мес\" from mag.fact_drift_entry where snapshot_date = '${snapshot}'::date and workspace = '${workspace}' and is_open group by 1 order by 2 desc"
         }
       ],
       "fieldConfig": {
@@ -261,7 +275,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select project_id as \"Проект\", sum(interest) as \"₽/мес\" from mag.fact_drift_entry where snapshot_date = '${snapshot}'::date and is_open group by 1 order by 2 desc"
+          "rawSql": "select project_id as \"Проект\", sum(interest) as \"₽/мес\" from mag.fact_drift_entry where snapshot_date = '${snapshot}'::date and workspace = '${workspace}' and is_open group by 1 order by 2 desc"
         }
       ],
       "fieldConfig": {
@@ -296,7 +310,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select project_id as \"Проект\", open_entries as \"Открыто\", fixed as \"Устранено\", waivers as \"Исключений\", fix_rate as \"Устранено за срок, доля\", window_months as \"Срок, мес.\", median_lifetime_days as \"Медианное время жизни, дней\" from mag.fact_register_health where snapshot_date = '${snapshot}'::date order by project_id"
+          "rawSql": "select project_id as \"Проект\", open_entries as \"Открыто\", fixed as \"Устранено\", waivers as \"Исключений\", fix_rate as \"Устранено за срок, доля\", window_months as \"Срок, мес.\", median_lifetime_days as \"Медианное время жизни, дней\" from mag.fact_register_health where snapshot_date = '${snapshot}'::date and workspace = '${workspace}' order by project_id"
         }
       ],
       "fieldConfig": {

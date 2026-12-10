@@ -10,7 +10,7 @@
   "schemaVersion": 39,
   "version": 1,
   "time": {
-    "from": "now-180d",
+    "from": "now-60d",
     "to": "now"
   },
   "templating": {
@@ -24,6 +24,20 @@
           "text": "MAG PostgreSQL",
           "value": "mag-pg"
         },
+        "hide": 0
+      },
+      {
+        "name": "workspace",
+        "label": "Рабочий каталог",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "${DS_MAG}"
+        },
+        "query": "select distinct workspace from mag.dim_snapshot order by 1",
+        "definition": "select distinct workspace from mag.dim_snapshot order by 1",
+        "refresh": 1,
+        "sort": 0,
         "hide": 0
       }
     ]
@@ -52,7 +66,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select current_date - max(snapshot_date) as days from mag.dim_snapshot"
+          "rawSql": "select current_date - max(snapshot_date) as days from mag.dim_snapshot where workspace = '${workspace}'"
         }
       ],
       "fieldConfig": {
@@ -98,7 +112,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select count(*) from mag.run where result <> 'ok' and finished_at > now() - interval '7 days'"
+          "rawSql": "select count(*) from mag.run where result <> 'ok' and workspace = '${workspace}' and finished_at > now() - interval '7 days'"
         }
       ],
       "id": 2
@@ -126,7 +140,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select count(*) from mag.source_status where run_id = ( select run_id from mag.run where command = 'snapshot' order by started_at desc limit 1) and status <> 'ok'"
+          "rawSql": "select count(*) from mag.source_status where run_id = ( select run_id from mag.run where command = 'snapshot' and workspace = '${workspace}' order by started_at desc limit 1) and status <> 'ok'"
         }
       ],
       "id": 3
@@ -154,7 +168,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select count(*) from mag.dim_snapshot, jsonb_array_elements_text(warnings) w where snapshot_date = (select max(snapshot_date) from mag.dim_snapshot) and w like 'Нет цены%'"
+          "rawSql": "select count(*) from mag.dim_snapshot, jsonb_array_elements_text(warnings) w where snapshot_date = (select max(snapshot_date) from mag.dim_snapshot where workspace = '${workspace}') and w like 'Нет цены%'"
         }
       ],
       "id": 4
@@ -182,7 +196,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select started_at as \"Начало\", command as \"Команда\", result as \"Итог\", duration_ms as \"мс\", records as \"Записей\", error as \"Ошибка\" from mag.run order by started_at desc limit 100"
+          "rawSql": "select started_at as \"Начало\", command as \"Команда\", result as \"Итог\", duration_ms as \"мс\", records as \"Записей\", error as \"Ошибка\" from mag.run where workspace = '${workspace}' order by started_at desc limit 100"
         }
       ],
       "id": 5
@@ -210,7 +224,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select r.started_at as \"Запуск\", s.source as \"Источник\", s.status as \"Статус\", s.records as \"Записей\", s.reason as \"Причина\" from mag.source_status s join mag.run r using (run_id) order by r.started_at desc limit 100"
+          "rawSql": "select r.started_at as \"Запуск\", s.source as \"Источник\", s.status as \"Статус\", s.records as \"Записей\", s.reason as \"Причина\" from mag.source_status s join mag.run r using (run_id) where r.workspace = '${workspace}' order by r.started_at desc limit 100"
         }
       ],
       "id": 6

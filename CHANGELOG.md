@@ -5,8 +5,72 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
+Реальные данные без Multica и установка тремя способами.
+
 ### Added
 
+- Адаптер `claude_code` (изменение `real-data-and-install`): журналы Claude Code,
+  задача — запрос человека к агенту, токены по моделям и субагентам один раз на
+  ответ, проект по рабочему каталогу и путям инструментов, PR из записей
+  `pr-link`. Текст промптов не сохраняется.
+- Адаптер `github_actions`: задания workflow через REST API, раннер,
+  длительность, статус, перезапуски, ключ PR; 8 параллельных запросов
+  (снимок 7 репозиториев — 1 мин 45 с вместо 13 мин).
+- Шаблон рабочего каталога `examples/sources/` для Claude Code и GitHub Actions.
+- Демо одной командой `docker compose -f deploy/docker-compose.demo.yml up -d`:
+  отдельный проект `mag-demo`, витрина с примером, Grafana на чтение без пароля; задание CI `demo` входит в `gate` (ADR-0008).
+- Образ CLI `ghcr.io/crruton/mag` (`Dockerfile`), публикация в release workflow.
+- Стенд: `restart: unless-stopped`, healthcheck Grafana, Loki и
+  VictoriaMetrics, сервис `pg-backup` — ежедневная копия витрины, 7 дней.
+- `docs/install.md`: способы установки, восстановление, замеры; ADR-0008.
+
+### Changed
+
+- Дашборды: отрицательная маржа красная, затраты — нейтральным цветом, доли в
+  процентах, счётчики без дробной части, подписи столбцов под углом, окно по
+  умолчанию — 60 дней.
+- Пример CronJob использует образ `ghcr.io/crruton/mag:0.2.0`.
+
+### Fixed
+
+- Канал Telegram: Grafana превращала подставленный из окружения id чата в
+  число, и стенд не поднимался. Значения теперь вписываются строкой:
+  `scripts/render_telegram.py` и `deploy/local.ps1`.
+- `deploy/local.ps1` падал в Windows PowerShell 5.1, если Docker Desktop
+  выключен: ошибка `docker info` превращалась в исключение.
+
+## [0.1.0] - 2026-12-09
+
+Первый релиз: маржа проекта и дрейфы поставки, Grafana, наблюдаемость,
+FinOps, прогноз маржи, агенты, архитектурный храповик.
+
+### Added
+
+- Релиз по тегу (E22.4): `.github/workflows/release.yml` — тесты, сборка wheel
+  и sdist, GitHub Release с заметками из CHANGELOG; публикация в PyPI через
+  доверенного издателя включается переменной `PYPI_PUBLISH`. Дистрибутив —
+  `mag-architecture-guide`, команда и пакет — `mag`.
+- Храповик в CI (v0.2: E7.5, E8.1–E8.2; изменение `arch-in-ci`): planned-рёбра с
+  ADR и сроком (просроченное — нарушение), `price_rub_month` — «цена хака» в
+  сообщении, GitHub Action `action.yml` для любого репозитория: job summary и
+  один обновляемый комментарий в PR. Action проверяется на самом MAG в CI.
+- Канал оповещений Telegram (E22.3): включается, когда в `deploy/.env` заданы
+  `MAG_TELEGRAM_BOT_TOKEN` и `MAG_TELEGRAM_CHAT_ID`; Grafana берёт значения из
+  окружения, в репозитории их нет. Стенд в CI проверяет загрузку канала.
+- Архитектурный храповик (v0.2: E6.2, E7.1–E7.4; изменение
+  `architecture-ratchet`): `mag arch init|check|accept`, baseline как код
+  (`architecture/baseline.yaml`: элементы, правила `forbid`/`warn` с ADR,
+  замороженные рёбра), EdgeDrift по слайду 18, Python-экстрактор импортов и
+  JSON рёбер (dependency-cruiser). MAG проверяет свои границы ADR-0001 в CI.
+- Несколько рабочих каталогов в одной витрине (E22.1): `workspace_id` в
+  `mag.yaml`, миграция 5 (ключ каталога во всех таблицах), переменная
+  «Рабочий каталог» в дашбордах, оповещения по последнему снимку каждого
+  каталога.
+- `mag mcp` — MAG как MCP-сервер на stdio без SDK (E22.2, ADR-0007):
+  инструменты `portfolio`, `project_margin`, `task_cost`, `top_drifts`,
+  `agents` для вопросов из Claude Code.
 - Interest из частей и калибровка (E21, изменение `interest-parts-calibration`):
   `interest_parts` по каналам C1–C4 (часы × частота × цена часа, вероятность ×
   ущерб, фиксированная сумма, измеренная себестоимость задач), расшифровка в

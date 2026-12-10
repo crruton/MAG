@@ -28,7 +28,9 @@ WS = ROOT / "examples" / "workspace"
 SNAPSHOT_DATE = date(2026, 12, 8)
 START = date(2026, 10, 12)
 
-MAG_YAML = """\
+MAG_YAML = """# Ключ каталога в витрине: несколько каталогов в одной витрине (E22.1).
+workspace_id: example
+\
 # Источники. manual (projects.yaml, prices.yaml, inputs/*.csv) включён всегда.
 # Для реальных данных раскомментируйте и заполните (доступы — только переменные окружения):
 # sources:

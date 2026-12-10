@@ -3,8 +3,8 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "mag"
-version = "0.0.1"
+name = "mag-architecture-guide"
+version = "0.2.0"
 description = "My Architecture Guide: сколько маржи проекта съедают архитектурные дрейфы"
 readme = "README.md"
 license = "MIT"

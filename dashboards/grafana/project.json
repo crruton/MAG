@@ -10,7 +10,7 @@
   "schemaVersion": 39,
   "version": 1,
   "time": {
-    "from": "now-180d",
+    "from": "now-60d",
     "to": "now"
   },
   "templating": {
@@ -27,6 +27,20 @@
         "hide": 0
       },
       {
+        "name": "workspace",
+        "label": "Рабочий каталог",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "${DS_MAG}"
+        },
+        "query": "select distinct workspace from mag.dim_snapshot order by 1",
+        "definition": "select distinct workspace from mag.dim_snapshot order by 1",
+        "refresh": 1,
+        "sort": 0,
+        "hide": 0
+      },
+      {
         "name": "snapshot",
         "label": "Снимок",
         "type": "query",
@@ -34,8 +48,8 @@
           "type": "grafana-postgresql-datasource",
           "uid": "${DS_MAG}"
         },
-        "query": "select snapshot_date::text from mag.dim_snapshot order by snapshot_date desc",
-        "definition": "select snapshot_date::text from mag.dim_snapshot order by snapshot_date desc",
+        "query": "select snapshot_date::text from mag.dim_snapshot where workspace = '${workspace}' order by snapshot_date desc",
+        "definition": "select snapshot_date::text from mag.dim_snapshot where workspace = '${workspace}' order by snapshot_date desc",
         "refresh": 1,
         "sort": 0,
         "hide": 0
@@ -48,8 +62,8 @@
           "type": "grafana-postgresql-datasource",
           "uid": "${DS_MAG}"
         },
-        "query": "select project_id from mag.dim_project where snapshot_date = '${snapshot}'::date order by 1",
-        "definition": "select project_id from mag.dim_project where snapshot_date = '${snapshot}'::date order by 1",
+        "query": "select project_id from mag.dim_project where snapshot_date = '${snapshot}'::date and workspace = '${workspace}' order by 1",
+        "definition": "select project_id from mag.dim_project where snapshot_date = '${snapshot}'::date and workspace = '${workspace}' order by 1",
         "refresh": 1,
         "sort": 0,
         "hide": 0
@@ -80,13 +94,29 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select margin from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and project_id = '${project}'"
+          "rawSql": "select margin from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and workspace = '${workspace}' and project_id = '${project}'"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "currencyRUB",
-          "decimals": 0
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          }
         },
         "overrides": []
       },
@@ -115,7 +145,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select envelope_limit from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and project_id = '${project}'"
+          "rawSql": "select envelope_limit from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and workspace = '${workspace}' and project_id = '${project}'"
         }
       ],
       "fieldConfig": {
@@ -150,7 +180,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select rerun_share_eval from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and project_id = '${project}'"
+          "rawSql": "select rerun_share_eval from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and workspace = '${workspace}' and project_id = '${project}'"
         }
       ],
       "fieldConfig": {
@@ -185,7 +215,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select ci_per_pr_eval from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and project_id = '${project}'"
+          "rawSql": "select ci_per_pr_eval from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and workspace = '${workspace}' and project_id = '${project}'"
         }
       ],
       "id": 4
@@ -213,13 +243,13 @@
           "format": "time_series",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select week_start::timestamp as time, cost_p95 as \"p95 недели\", cost_p50 as \"p50 недели\", envelope_limit as \"огибающая × порог\" from mag.fact_week where snapshot_date = '${snapshot}'::date and project_id = '${project}' order by 1"
+          "rawSql": "select week_start::timestamp as time, cost_p95 as \"p95 недели\", cost_p50 as \"p50 недели\", envelope_limit as \"огибающая × порог\" from mag.fact_week where snapshot_date = '${snapshot}'::date and workspace = '${workspace}' and project_id = '${project}' order by 1"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "currencyRUB",
-          "decimals": 0
+          "decimals": 1
         },
         "overrides": []
       },
@@ -248,7 +278,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select cost_tokens as \"токены\", cost_ci as \"CI\", cost_people as \"люди\", cost_infra as \"инфраструктура\" from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and project_id = '${project}'"
+          "rawSql": "select cost_tokens as \"токены\", cost_ci as \"CI\", cost_people as \"люди\", cost_infra as \"инфраструктура\" from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and workspace = '${workspace}' and project_id = '${project}'"
         }
       ],
       "fieldConfig": {
@@ -296,7 +326,7 @@
           "format": "time_series",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select week_start::timestamp as time, rerun_share as \"доля перезапусков\", ci_min_per_pr as \"минут CI на MR\" from mag.fact_week where snapshot_date = '${snapshot}'::date and project_id = '${project}' order by 1"
+          "rawSql": "select week_start::timestamp as time, rerun_share as \"доля перезапусков\", ci_min_per_pr as \"минут CI на MR\" from mag.fact_week where snapshot_date = '${snapshot}'::date and workspace = '${workspace}' and project_id = '${project}' order by 1"
         }
       ],
       "id": 7
@@ -324,7 +354,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select task_id as \"Задача\", title as \"Название\", cost_total as \"Себестоимость\", cost_tokens as \"Токены\", cost_ci as \"CI\", cost_people as \"Люди\", reruns as \"Перезапуски\", pull_requests as \"PR\", url as \"Ссылка\" from mag.fact_task_cost where snapshot_date = '${snapshot}'::date and project_id = '${project}' and is_drift order by cost_total desc"
+          "rawSql": "select task_id as \"Задача\", title as \"Название\", cost_total as \"Себестоимость\", cost_tokens as \"Токены\", cost_ci as \"CI\", cost_people as \"Люди\", reruns as \"Перезапуски\", pull_requests as \"PR\", url as \"Ссылка\" from mag.fact_task_cost where snapshot_date = '${snapshot}'::date and workspace = '${workspace}' and project_id = '${project}' and is_drift order by cost_total desc"
         }
       ],
       "fieldConfig": {
@@ -358,7 +388,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select etc_method as \"Выбран способ\", etc_manual as \"ETC вручную\", etc_run_rate as \"ETC по темпу\", etc_tasks as \"ETC по задачам\", eac as \"EAC\", margin as \"Маржа\", margin_x1_2 as \"Маржа при ×1,2\", margin_x1_5 as \"Маржа при ×1,5\", target_margin as \"Целевая маржа\", below_target as \"Ниже цели\" from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and project_id = '${project}'"
+          "rawSql": "select etc_method as \"Выбран способ\", etc_manual as \"ETC вручную\", etc_run_rate as \"ETC по темпу\", etc_tasks as \"ETC по задачам\", eac as \"EAC\", margin as \"Маржа\", margin_x1_2 as \"Маржа при ×1,2\", margin_x1_5 as \"Маржа при ×1,5\", target_margin as \"Целевая маржа\", below_target as \"Ниже цели\" from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and workspace = '${workspace}' and project_id = '${project}'"
         }
       ],
       "fieldConfig": {
@@ -392,7 +422,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select waste from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and project_id = '${project}'"
+          "rawSql": "select waste from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and workspace = '${workspace}' and project_id = '${project}'"
         }
       ],
       "fieldConfig": {
@@ -427,7 +457,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select failed_share from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and project_id = '${project}'"
+          "rawSql": "select failed_share from mag.fact_project_margin where snapshot_date = '${snapshot}'::date and workspace = '${workspace}' and project_id = '${project}'"
         }
       ],
       "fieldConfig": {
@@ -462,7 +492,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "select task_id as \"Задача\", title as \"Название\", failed_runs as \"Неудачных\", runs as \"Всего запусков\", waste as \"Потери\", cost_tokens as \"Токены\", url as \"Ссылка\" from mag.fact_task_cost where snapshot_date = '${snapshot}'::date and project_id = '${project}' and failed_runs > 0 order by waste desc"
+          "rawSql": "select task_id as \"Задача\", title as \"Название\", failed_runs as \"Неудачных\", runs as \"Всего запусков\", waste as \"Потери\", cost_tokens as \"Токены\", url as \"Ссылка\" from mag.fact_task_cost where snapshot_date = '${snapshot}'::date and workspace = '${workspace}' and project_id = '${project}' and failed_runs > 0 order by waste desc"
         }
       ],
       "fieldConfig": {
