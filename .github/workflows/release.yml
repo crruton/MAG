@@ -112,7 +112,9 @@ jobs:
     needs: build
     if: vars.PYPI_PUBLISH == 'true'
     runs-on: ubuntu-latest
-    environment: pypi
+    # Окружение не задано намеренно: в издателе PyPI среда указана как «Любая».
+    # Если среда в workflow и в издателе расходятся, PyPI отвечает 403
+    # «OIDC scoped token is not valid for project».
     permissions:
       id-token: write
     steps:
