@@ -15,3 +15,4 @@
 | [ADR-0006](0006-konnektory-finops-focus.md) | APPROVED | Обмен с FinOps через стандарт FOCUS: экспорт затрат и unit-метрик, импорт счетов и финансов, центры затрат | `src/mag/finops/**`, `src/mag/adapters/**`, `examples/**` |
 | [ADR-0008](0008-sposoby-postavki.md) | APPROVED | Три способа установки: демо-профиль compose, PyPI, образ GHCR; отказоустойчивость стенда | `Dockerfile`, `deploy/**`, `.github/workflows/release.yml`, `docs/install.md` |
 | [ADR-0007](0007-mcp-server-bez-sdk.md) | APPROVED | MAG как MCP-сервер на stdio без SDK: пять инструментов только на чтение | `src/mag/mcp_server.py`, `src/mag/cli.py` |
+| [ADR-0009](0009-chistka-trejlerov-avtora.md) | PROPOSED | Разовая чистка трейлеров `Co-Authored-By` из истории и один force-push; дальше запрет ADR-0003 действует | `.git/**` (история веток), `AGENTS.md` |
